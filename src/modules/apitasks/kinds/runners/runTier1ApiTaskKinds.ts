@@ -3,6 +3,14 @@ import { runSkuSliceForSkugrTodayUtil } from "../../../sku-slices/controllers/ru
 import { runSkuSlicePostCorrectionsUtil } from "../../../sku-slices/utils/runSkuSlicePostCorrectionsUtil.js";
 import { batchCorrectStockBandSchema } from "../../../sku-slices/controllers/batch-correct-stock-band/schemas/batchCorrectStockBandSchema.js";
 import { batchCorrectStockBandUtil } from "../../../sku-slices/controllers/batch-correct-stock-band/utils/batchCorrectStockBandUtil.js";
+import {
+  isPatchSkuSlicePeriodsInput,
+  isPatchSkuSliceRangeInput,
+  patchSkuSliceByDateSchema,
+} from "../../../sku-slices/controllers/patch-sku-slice-by-date/schemas/patchSkuSliceByDateSchema.js";
+import { patchSkuSliceByDatePeriodsUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDatePeriodsUtil.js";
+import { patchSkuSliceByDateRangeUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateRangeUtil.js";
+import { patchSkuSliceByDateUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateUtil.js";
 import { postSkuSlicePostCorrectionsSchema } from "../../../sku-slices/controllers/post-sku-slice-post-corrections/schemas/postSkuSlicePostCorrectionsSchema.js";
 import { runCompensatingSlicesForKonk } from "../../../slice-compensation/utils/runCompensatingSlicesForKonk.js";
 import { fillSkugrSkusFromBrowserUtil } from "../../../skugrs/utils/fillSkugrSkusFromBrowserUtil.js";
@@ -82,6 +90,60 @@ export const runSkuSlicesStockBandBatchCorrect: ApiTaskKindRunner = async (param
     bandId: outcome.bandId,
     ...outcome.result,
   });
+};
+
+export const runSkuSlicesPatchByDate: ApiTaskKindRunner = async (params, options) => {
+  const parsed = patchSkuSliceByDateSchema.safeParse(params);
+  if (!parsed.success) {
+    return failApiTaskRun("Invalid params for sku-slices.patch-by-date");
+  }
+  throwIfAborted(options?.signal);
+
+  const runOptions = {
+    onProgress: options?.onProgress,
+    signal: options?.signal,
+  };
+
+  let result:
+    | Awaited<ReturnType<typeof patchSkuSliceByDateUtil>>
+    | Awaited<ReturnType<typeof patchSkuSliceByDateRangeUtil>>
+    | Awaited<ReturnType<typeof patchSkuSliceByDatePeriodsUtil>>;
+
+  if (isPatchSkuSlicePeriodsInput(parsed.data)) {
+    result = await patchSkuSliceByDatePeriodsUtil(parsed.data, runOptions);
+  } else if (isPatchSkuSliceRangeInput(parsed.data)) {
+    result = await patchSkuSliceByDateRangeUtil(parsed.data, runOptions);
+  } else {
+    result = await patchSkuSliceByDateUtil(parsed.data, runOptions);
+  }
+
+  if (!result) {
+    return failApiTaskRun("Sku not found or sku has no productId");
+  }
+
+  if (options?.userId) {
+    const mode = isPatchSkuSlicePeriodsInput(parsed.data)
+      ? "periods"
+      : isPatchSkuSliceRangeInput(parsed.data)
+        ? "range"
+        : "day";
+    await createEventUtil({
+      userId: options.userId,
+      department: "sku-slices",
+      type: "edit",
+      description:
+        "Sku slice patch-by-date " +
+        mode +
+        " productId=" +
+        result.productId +
+        " stock=" +
+        String(result.stock) +
+        " price=" +
+        String(result.price),
+    });
+  }
+
+  return okApiTaskRun({ ...result });
 };
 
 export const runSkuSlicesSkugrRunToday: ApiTaskKindRunner = async (params, options) => {

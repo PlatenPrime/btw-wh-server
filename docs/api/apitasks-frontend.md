@@ -17,6 +17,10 @@
 
 После чекбоксов на карточке диапазона: `POST /api/sku-slices/stock-bands/:bandId/batch-correct` (или `POST /api/apitasks` с kind `sku-slices.stock-band.batch-correct`). Поллинг как обычно. На `completed` разобрать `result.patched` / `result.skipped`. Гайд: [sku-stock-bands](../frontend/sku-stock-bands.md).
 
+## Sku-slice patch-by-date
+
+Ручная правка stock/price: `PATCH /api/sku-slices/sku/:skuId` (или `POST /api/apitasks` с kind `sku-slices.patch-by-date` и тем же params). Ответ **202**, поллинг как обычно. На `completed` разобрать `result` (day / range / periods shape — бывший sync `data`). Один активный patch на `skuId` → 409 при дубле. Cancel через `DELETE /api/apitasks/:id`.
+
 ## Что не переводить на ApiTasks
 
 Live GET stock, browser stock, charts/sales JSON, обычный CRUD диапазонов (`/api/sku-stock-bands`), set-pallets/unlink, быстрые reset/updateMany one-shot.

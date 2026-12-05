@@ -1,53 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
-import { beforeEach, describe, expect, it } from "vitest";
-import { Sku } from "../../../../skus/models/Sku.js";
 import { patchSkuSliceByDateController } from "../patchSkuSliceByDateController.js";
-import { seedSkuSliceMonthDay } from "../../../utils/seedSkuSliceMonthDay.js";
-import { SkuSliceMonth } from "../../../models/SkuSliceMonth.js";
+
+vi.mock("../../../../apitasks/controllers/create-api-task/utils/createApiTaskUtil.js", () => ({
+  createApiTaskUtil: vi.fn(),
+}));
+
+import { createApiTaskUtil } from "../../../../apitasks/controllers/create-api-task/utils/createApiTaskUtil.js";
+
+function mockRes() {
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+    headersSent: false,
+  };
+  return res as unknown as Response & {
+    status: ReturnType<typeof vi.fn>;
+    json: ReturnType<typeof vi.fn>;
+  };
+}
 
 describe("patchSkuSliceByDateController", () => {
-  let res: Response;
-  let responseJson: Record<string, unknown>;
-  let responseStatus: { code?: number };
-
-  beforeEach(async () => {
-    await Sku.deleteMany({});
-    await SkuSliceMonth.deleteMany({});
-    responseJson = {};
-    responseStatus = {};
-    res = {
-      status(code: number) {
-        responseStatus.code = code;
-        return this;
-      },
-      json(data: unknown) {
-        responseJson = data as Record<string, unknown>;
-        return this;
-      },
-      headersSent: false,
-    } as unknown as Response;
+  beforeEach(() => {
+    vi.mocked(createApiTaskUtil).mockReset();
   });
 
-  it("400 when skuId invalid", async () => {
+  it("returns 401 when user missing", async () => {
     const req = {
+      params: { skuId: "507f1f77bcf86cd799439011" },
+      body: { date: "2026-09-20", stock: 3, price: 110 },
+    } as unknown as Request;
+    const res = mockRes();
+
+    await patchSkuSliceByDateController(req, res);
+
+    expect(createApiTaskUtil).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+
+  it("returns 400 when skuId invalid", async () => {
+    const req = {
+      user: { id: "u1", role: "ADMIN" },
       params: { skuId: "bad" },
       body: { date: "2026-09-20", stock: 3, price: 110 },
     } as unknown as Request;
+    const res = mockRes();
+
     await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(400);
+
+    expect(createApiTaskUtil).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
   });
 
-  it("400 when stock is not a number", async () => {
+  it("returns 400 when stock is not a number", async () => {
     const req = {
+      user: { id: "u1", role: "ADMIN" },
       params: { skuId: "507f1f77bcf86cd799439011" },
       body: { date: "2026-09-20", stock: "3", price: 110 },
     } as unknown as Request;
+    const res = mockRes();
+
     await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(400);
+
+    expect(createApiTaskUtil).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
   });
 
-  it("400 when date mixed with dateFrom", async () => {
+  it("returns 400 when date mixed with dateFrom", async () => {
     const req = {
+      user: { id: "u1", role: "ADMIN" },
       params: { skuId: "507f1f77bcf86cd799439011" },
       body: {
         date: "2026-09-20",
@@ -57,99 +78,17 @@ describe("patchSkuSliceByDateController", () => {
         price: 110,
       },
     } as unknown as Request;
+    const res = mockRes();
+
     await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(400);
+
+    expect(createApiTaskUtil).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
   });
 
-  it("404 when sku not found", async () => {
+  it("returns 400 when date mixed with periods", async () => {
     const req = {
-      params: { skuId: "507f1f77bcf86cd799439011" },
-      body: { date: "2026-09-20", stock: 3, price: 110 },
-    } as unknown as Request;
-    await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(404);
-  });
-
-  it("200 updates point and returns previous", async () => {
-    const sku = await Sku.create({
-      konkName: "perfect",
-      prodName: "pd",
-      productId: "perfect-ctrl-1",
-      title: "T",
-      url: "https://e.com/t",
-    });
-    await seedSkuSliceMonthDay("perfect", new Date("2026-09-20T00:00:00.000Z"), {
-      "perfect-ctrl-1": { stock: 60, price: 5.5 },
-    });
-    const req = {
-      params: { skuId: sku._id.toString() },
-      body: { date: "2026-09-20", stock: 3, price: 110 },
-    } as unknown as Request;
-    await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(200);
-    const data = responseJson.data as {
-      productId: string;
-      stock: number;
-      price: number;
-      previous: { stock: number; price: number } | null;
-      created: boolean;
-    };
-    expect(data.productId).toBe("perfect-ctrl-1");
-    expect(data.stock).toBe(3);
-    expect(data.price).toBe(110);
-    expect(data.previous).toEqual({ stock: 60, price: 5.5 });
-    expect(data.created).toBe(false);
-  });
-
-  it("200 creates day document when missing", async () => {
-    const sku = await Sku.create({
-      konkName: "perfect",
-      prodName: "pd",
-      productId: "perfect-ctrl-new",
-      title: "T",
-      url: "https://e.com/t",
-    });
-    const req = {
-      params: { skuId: sku._id.toString() },
-      body: { date: "2026-09-20", stock: 3, price: 110 },
-    } as unknown as Request;
-    await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(200);
-    const data = responseJson.data as { created: boolean; previous: null };
-    expect(data.created).toBe(true);
-    expect(data.previous).toBeNull();
-  });
-
-  it("200 updates range and returns days", async () => {
-    const sku = await Sku.create({
-      konkName: "perfect",
-      prodName: "pd",
-      productId: "perfect-ctrl-range",
-      title: "T",
-      url: "https://e.com/t",
-    });
-    const req = {
-      params: { skuId: sku._id.toString() },
-      body: {
-        dateFrom: "2026-09-20",
-        dateTo: "2026-09-21",
-        stock: 3,
-        price: 110,
-      },
-    } as unknown as Request;
-    await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(200);
-    expect(responseJson.message).toBe("Sku slice by date range updated successfully");
-    const data = responseJson.data as {
-      updatedCount: number;
-      days: unknown[];
-    };
-    expect(data.updatedCount).toBe(2);
-    expect(data.days).toHaveLength(2);
-  });
-
-  it("400 when date mixed with periods", async () => {
-    const req = {
+      user: { id: "u1", role: "ADMIN" },
       params: { skuId: "507f1f77bcf86cd799439011" },
       body: {
         date: "2026-09-20",
@@ -158,20 +97,119 @@ describe("patchSkuSliceByDateController", () => {
         price: 110,
       },
     } as unknown as Request;
+    const res = mockRes();
+
     await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(400);
+
+    expect(createApiTaskUtil).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
   });
 
-  it("200 updates periods and returns days", async () => {
-    const sku = await Sku.create({
-      konkName: "perfect",
-      prodName: "pd",
-      productId: "perfect-ctrl-periods",
-      title: "T",
-      url: "https://e.com/t",
-    });
+  it("enqueues api task for single day and returns 202", async () => {
+    vi.mocked(createApiTaskUtil).mockResolvedValue({
+      ok: true,
+      status: 202,
+      data: {
+        taskId: "t1",
+        kind: "sku-slices.patch-by-date",
+        status: "queued",
+        phase: "queued",
+        progress: 0,
+        queuePosition: 1,
+        expiresAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        pollIntervalMs: 1000,
+      },
+    } as never);
+
     const req = {
-      params: { skuId: sku._id.toString() },
+      user: { id: "u1", role: "ADMIN" },
+      params: { skuId: "507f1f77bcf86cd799439011" },
+      body: { date: "2026-09-20", stock: 3, price: 110 },
+    } as unknown as Request;
+    const res = mockRes();
+
+    await patchSkuSliceByDateController(req, res);
+
+    expect(createApiTaskUtil).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "sku-slices.patch-by-date",
+        userId: "u1",
+        userRole: "ADMIN",
+        params: expect.objectContaining({
+          skuId: "507f1f77bcf86cd799439011",
+          stock: 3,
+          price: 110,
+        }),
+      }),
+    );
+    expect(res.status).toHaveBeenCalledWith(202);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Api task accepted",
+        data: expect.objectContaining({ taskId: "t1", kind: "sku-slices.patch-by-date" }),
+      }),
+    );
+  });
+
+  it("enqueues api task for range and returns 202", async () => {
+    vi.mocked(createApiTaskUtil).mockResolvedValue({
+      ok: true,
+      status: 202,
+      data: {
+        taskId: "t2",
+        kind: "sku-slices.patch-by-date",
+        status: "queued",
+        phase: "queued",
+        progress: 0,
+        pollIntervalMs: 1000,
+      },
+    } as never);
+
+    const req = {
+      user: { id: "u1", role: "ADMIN" },
+      params: { skuId: "507f1f77bcf86cd799439011" },
+      body: {
+        dateFrom: "2026-09-20",
+        dateTo: "2026-09-21",
+        stock: 3,
+        price: 110,
+      },
+    } as unknown as Request;
+    const res = mockRes();
+
+    await patchSkuSliceByDateController(req, res);
+
+    expect(createApiTaskUtil).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "sku-slices.patch-by-date",
+        params: expect.objectContaining({
+          dateFrom: expect.any(Date),
+          dateTo: expect.any(Date),
+        }),
+      }),
+    );
+    expect(res.status).toHaveBeenCalledWith(202);
+  });
+
+  it("enqueues api task for periods and returns 202", async () => {
+    vi.mocked(createApiTaskUtil).mockResolvedValue({
+      ok: true,
+      status: 202,
+      data: {
+        taskId: "t3",
+        kind: "sku-slices.patch-by-date",
+        status: "queued",
+        phase: "queued",
+        progress: 0,
+        pollIntervalMs: 1000,
+      },
+    } as never);
+
+    const req = {
+      user: { id: "u1", role: "ADMIN" },
+      params: { skuId: "507f1f77bcf86cd799439011" },
       body: {
         periods: [
           { dateFrom: "2026-09-20", dateTo: "2026-09-21" },
@@ -181,16 +219,40 @@ describe("patchSkuSliceByDateController", () => {
         price: 110,
       },
     } as unknown as Request;
+    const res = mockRes();
+
     await patchSkuSliceByDateController(req, res);
-    expect(responseStatus.code).toBe(200);
-    expect(responseJson.message).toBe("Sku slice by date periods updated successfully");
-    const data = responseJson.data as {
-      updatedCount: number;
-      days: unknown[];
-      periods: unknown[];
-    };
-    expect(data.updatedCount).toBe(3);
-    expect(data.days).toHaveLength(3);
-    expect(data.periods).toHaveLength(2);
+
+    expect(createApiTaskUtil).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "sku-slices.patch-by-date",
+        params: expect.objectContaining({
+          periods: expect.any(Array),
+        }),
+      }),
+    );
+    expect(res.status).toHaveBeenCalledWith(202);
+  });
+
+  it("forwards createApiTaskUtil failure status", async () => {
+    vi.mocked(createApiTaskUtil).mockResolvedValue({
+      ok: false,
+      status: 409,
+      message: "Api task already in progress for this resource",
+    });
+
+    const req = {
+      user: { id: "u1", role: "ADMIN" },
+      params: { skuId: "507f1f77bcf86cd799439011" },
+      body: { date: "2026-09-20", stock: 3, price: 110 },
+    } as unknown as Request;
+    const res = mockRes();
+
+    await patchSkuSliceByDateController(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Api task already in progress for this resource",
+    });
   });
 });

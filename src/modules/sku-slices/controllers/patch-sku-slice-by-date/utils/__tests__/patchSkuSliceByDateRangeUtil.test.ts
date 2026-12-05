@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sku } from "../../../../../skus/models/Sku.js";
+import { ApiTaskAbortedError } from "../../../../../apitasks/kinds/apiTaskRunTypes.js";
 import { patchSkuSliceByDateRangeUtil } from "../patchSkuSliceByDateRangeUtil.js";
 import { seedSkuSliceMonthDay } from "../../../../utils/seedSkuSliceMonthDay.js";
 import { SkuSliceMonth } from "../../../../models/SkuSliceMonth.js";
@@ -69,5 +70,44 @@ describe("patchSkuSliceByDateRangeUtil", () => {
       price: 2,
     });
     expect(result).toBeNull();
+  });
+
+  it("reports progress and respects abort signal", async () => {
+    const sku = await Sku.create({
+      konkName: "perfect",
+      prodName: "pd",
+      productId: "perfect-range-progress",
+      title: "T",
+      url: "https://perfect.example/rp",
+    });
+    const onProgress = vi.fn();
+    const result = await patchSkuSliceByDateRangeUtil(
+      {
+        skuId: sku._id.toString(),
+        dateFrom: new Date("2026-09-20T00:00:00.000Z"),
+        dateTo: new Date("2026-09-21T00:00:00.000Z"),
+        stock: 1,
+        price: 2,
+      },
+      { onProgress },
+    );
+    expect(result).not.toBeNull();
+    expect(onProgress).toHaveBeenCalled();
+    expect(onProgress.mock.calls.at(-1)?.[2]).toBe("rematerialize");
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      patchSkuSliceByDateRangeUtil(
+        {
+          skuId: sku._id.toString(),
+          dateFrom: new Date("2026-09-20T00:00:00.000Z"),
+          dateTo: new Date("2026-09-21T00:00:00.000Z"),
+          stock: 1,
+          price: 2,
+        },
+        { signal: controller.signal },
+      ),
+    ).rejects.toBeInstanceOf(ApiTaskAbortedError);
   });
 });

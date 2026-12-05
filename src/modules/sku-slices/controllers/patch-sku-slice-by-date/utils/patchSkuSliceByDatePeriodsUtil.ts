@@ -9,6 +9,8 @@ import {
   sliceDatePlusDays,
 } from "../../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 import { getDayPoint, upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
+import { throwIfAborted } from "../../../../apitasks/kinds/apiTaskRunTypes.js";
+import type { PatchSkuSliceByDateOptions } from "./patchSkuSliceByDateUtil.js";
 
 export type PatchSkuSliceByDatePeriodsResult = {
   productId: string;
@@ -24,7 +26,10 @@ export type PatchSkuSliceByDatePeriodsResult = {
  */
 export async function patchSkuSliceByDatePeriodsUtil(
   input: PatchSkuSliceByDatePeriodsInput,
+  options?: PatchSkuSliceByDateOptions,
 ): Promise<PatchSkuSliceByDatePeriodsResult | null> {
+  throwIfAborted(options?.signal);
+
   const sku = await Sku.findById(input.skuId).select("konkName productId").lean();
   if (!sku) return null;
 
@@ -50,15 +55,20 @@ export async function patchSkuSliceByDatePeriodsUtil(
   };
 
   const days: PatchSkuSliceByDateRangeDayResult[] = [];
+  const total = Math.max(dates.length, 1) + (dates.length > 0 ? 1 : 0);
 
-  for (const sliceDate of dates) {
+  for (let i = 0; i < dates.length; i++) {
+    throwIfAborted(options?.signal);
+    const sliceDate = dates[i]!;
     const previous = await getDayPoint(sku.konkName, productId, sliceDate);
     const created = previous == null;
     await upsertDayPoint(sku.konkName, productId, sliceDate, nextItem);
     days.push({ date: sliceDate, previous, created });
+    options?.onProgress?.(i + 1, total, productId);
   }
 
   if (dates.length > 0) {
+    throwIfAborted(options?.signal);
     const first = dates[0]!;
     const last = dates[dates.length - 1]!;
     await materializeSkuSliceSalesDateRange({
@@ -68,6 +78,9 @@ export async function patchSkuSliceByDatePeriodsUtil(
       productIds: [productId],
       apply: true,
     });
+    options?.onProgress?.(total, total, "rematerialize");
+  } else {
+    options?.onProgress?.(1, 1, productId);
   }
 
   return {

@@ -30,6 +30,26 @@ describe("patchSkuSliceByDateSchema", () => {
     ).toBe(true);
   });
 
+  it("accepts Date objects persisted from ApiTask params", () => {
+    expect(
+      patchSkuSliceByDateSchema.safeParse({
+        skuId: VALID_SKU_ID,
+        date: new Date("2026-06-01T00:00:00.000Z"),
+        stock: 3,
+        price: 110,
+      }).success,
+    ).toBe(true);
+    expect(
+      patchSkuSliceByDateSchema.safeParse({
+        skuId: VALID_SKU_ID,
+        dateFrom: new Date("2026-06-01T00:00:00.000Z"),
+        dateTo: new Date("2026-06-03T00:00:00.000Z"),
+        stock: 3,
+        price: 110,
+      }).success,
+    ).toBe(true);
+  });
+
   it("parses valid range payload", () => {
     const result = patchSkuSliceByDateSchema.safeParse(validRange);
     expect(result.success).toBe(true);

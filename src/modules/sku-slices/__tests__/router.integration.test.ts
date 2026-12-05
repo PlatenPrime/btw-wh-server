@@ -1,11 +1,15 @@
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RoleType } from "../../../constants/roles.js";
 import "../../../test/setup.js";
 import app from "../../../test/utils/testApp.js";
 import { ApiTask } from "../../apitasks/models/ApiTask.js";
+import {
+  resetApiTaskQueueForTests,
+  setApiTaskExecutor,
+} from "../../apitasks/utils/apiTaskQueue.js";
 import { Sku } from "../../skus/models/Sku.js";
 import { seedSkuSliceMonthDay } from "../utils/seedSkuSliceMonthDay.js";
 import { SkuSliceMonth } from "../models/SkuSliceMonth.js";
@@ -172,6 +176,15 @@ describe("Sku-slices router integration", () => {
   });
 
   describe("PATCH /api/sku-slices/sku/:skuId", () => {
+    beforeEach(async () => {
+      await ApiTask.deleteMany({});
+      setApiTaskExecutor(async () => undefined);
+    });
+
+    afterEach(() => {
+      resetApiTaskQueueForTests();
+    });
+
     it("400 for invalid body", async () => {
       const response = await request(app)
         .patch("/api/sku-slices/sku/507f1f77bcf86cd799439011")
@@ -182,7 +195,7 @@ describe("Sku-slices router integration", () => {
       expect(response.body.message).toBe("Validation error");
     });
 
-    it("200 creates slice document when missing", async () => {
+    it("202 enqueues apitask for single day", async () => {
       const sku = await Sku.create({
         konkName: "r-k",
         prodName: "p",
@@ -195,46 +208,23 @@ describe("Sku-slices router integration", () => {
         .patch(`/api/sku-slices/sku/${sku._id.toString()}`)
         .set(createAuthHeader())
         .send({ date: "2026-09-20", stock: 3, price: 110 })
-        .expect(200);
+        .expect(202);
 
-      expect(response.body.data).toMatchObject({
-        productId: "r-k-missing",
+      expect(response.body.message).toBe("Api task accepted");
+      expect(response.body.data.kind).toBe("sku-slices.patch-by-date");
+      expect(response.body.data.taskId).toBeTruthy();
+
+      const task = await ApiTask.findById(response.body.data.taskId).lean();
+      expect(task?.kind).toBe("sku-slices.patch-by-date");
+      expect(task?.resourceKey).toBe(`sku:${sku._id.toString()}`);
+      expect(task?.params).toMatchObject({
+        skuId: sku._id.toString(),
         stock: 3,
         price: 110,
-        previous: null,
-        created: true,
       });
     });
 
-    it("200 updates slice point for ADMIN", async () => {
-      const sku = await Sku.create({
-        konkName: "r-k",
-        prodName: "p",
-        productId: "r-k-patch",
-        title: "One",
-        url: "https://e.com/1",
-      });
-      await seedSkuSliceMonthDay("r-k", new Date("2026-09-20T00:00:00.000Z"), {
-        "r-k-patch": { stock: 60, price: 5.5 },
-      });
-
-      const response = await request(app)
-        .patch(`/api/sku-slices/sku/${sku._id.toString()}`)
-        .set(createAuthHeader())
-        .send({ date: "2026-09-20", stock: 3, price: 110 })
-        .expect(200);
-
-      expect(response.body.message).toBe("Sku slice by date updated successfully");
-      expect(response.body.data).toMatchObject({
-        productId: "r-k-patch",
-        stock: 3,
-        price: 110,
-        previous: { stock: 60, price: 5.5 },
-        created: false,
-      });
-    });
-
-    it("200 updates date range for ADMIN", async () => {
+    it("202 enqueues apitask for date range", async () => {
       const sku = await Sku.create({
         konkName: "r-k",
         prodName: "p",
@@ -252,14 +242,22 @@ describe("Sku-slices router integration", () => {
           stock: 3,
           price: 110,
         })
-        .expect(200);
+        .expect(202);
 
-      expect(response.body.message).toBe("Sku slice by date range updated successfully");
-      expect(response.body.data.updatedCount).toBe(2);
-      expect(response.body.data.days).toHaveLength(2);
+      expect(response.body.message).toBe("Api task accepted");
+      expect(response.body.data.kind).toBe("sku-slices.patch-by-date");
+
+      const task = await ApiTask.findById(response.body.data.taskId).lean();
+      expect(task?.params).toMatchObject({
+        skuId: sku._id.toString(),
+        stock: 3,
+        price: 110,
+      });
+      expect(task?.params).toHaveProperty("dateFrom");
+      expect(task?.params).toHaveProperty("dateTo");
     });
 
-    it("200 updates date periods for ADMIN", async () => {
+    it("202 enqueues apitask for periods", async () => {
       const sku = await Sku.create({
         konkName: "r-k",
         prodName: "p",
@@ -279,12 +277,43 @@ describe("Sku-slices router integration", () => {
           stock: 3,
           price: 110,
         })
-        .expect(200);
+        .expect(202);
 
-      expect(response.body.message).toBe("Sku slice by date periods updated successfully");
-      expect(response.body.data.updatedCount).toBe(3);
-      expect(response.body.data.days).toHaveLength(3);
-      expect(response.body.data.periods).toHaveLength(2);
+      expect(response.body.message).toBe("Api task accepted");
+      expect(response.body.data.kind).toBe("sku-slices.patch-by-date");
+
+      const task = await ApiTask.findById(response.body.data.taskId).lean();
+      expect(task?.params).toMatchObject({
+        skuId: sku._id.toString(),
+        stock: 3,
+        price: 110,
+      });
+      expect(Array.isArray((task?.params as { periods?: unknown }).periods)).toBe(true);
+    });
+
+    it("409 when active patch already exists for skuId", async () => {
+      const sku = await Sku.create({
+        konkName: "r-k",
+        prodName: "p",
+        productId: "r-k-dup",
+        title: "One",
+        url: "https://e.com/1",
+      });
+      const skuId = sku._id.toString();
+
+      await request(app)
+        .patch(`/api/sku-slices/sku/${skuId}`)
+        .set(createAuthHeader())
+        .send({ date: "2026-09-20", stock: 3, price: 110 })
+        .expect(202);
+
+      const second = await request(app)
+        .patch(`/api/sku-slices/sku/${skuId}`)
+        .set(createAuthHeader())
+        .send({ date: "2026-09-21", stock: 4, price: 120 })
+        .expect(409);
+
+      expect(second.body.message).toBe("Api task already in progress for this resource");
     });
   });
 

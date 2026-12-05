@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sku } from "../../../../../skus/models/Sku.js";
+import { ApiTaskAbortedError } from "../../../../../apitasks/kinds/apiTaskRunTypes.js";
 import { SkuSliceMonth } from "../../../../models/SkuSliceMonth.js";
 import { getDayPoint } from "../../../../utils/skuSliceMonthStore.js";
 import { seedSkuSliceMonthDay } from "../../../../utils/seedSkuSliceMonthDay.js";
@@ -121,5 +122,39 @@ describe("patchSkuSliceByDateUtil", () => {
       price: 2,
     });
     expect(result).toBeNull();
+  });
+
+  it("reports progress and respects abort signal", async () => {
+    const sku = await Sku.create({
+      konkName: "perfect",
+      prodName: "pd",
+      productId: "perfect-progress",
+      title: "T",
+      url: "https://perfect.example/progress",
+    });
+    const onProgress = vi.fn();
+    const result = await patchSkuSliceByDateUtil(
+      {
+        skuId: sku._id.toString(),
+        date: new Date("2026-09-20T00:00:00.000Z"),
+        stock: 1,
+        price: 2,
+      },
+      { onProgress },
+    );
+    expect(result).not.toBeNull();
+    expect(onProgress).toHaveBeenCalledWith(1, 1, "perfect-progress");
+
+    await expect(
+      patchSkuSliceByDateUtil(
+        {
+          skuId: sku._id.toString(),
+          date: new Date("2026-09-20T00:00:00.000Z"),
+          stock: 1,
+          price: 2,
+        },
+        { signal: AbortSignal.abort() },
+      ),
+    ).rejects.toBeInstanceOf(ApiTaskAbortedError);
   });
 });

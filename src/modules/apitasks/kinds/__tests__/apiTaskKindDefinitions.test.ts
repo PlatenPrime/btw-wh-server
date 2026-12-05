@@ -13,4 +13,12 @@ describe("apiTaskKindDefinitions", () => {
   it("returns undefined for unknown kind", () => {
     expect(getApiTaskKindDefinition("nope")).toBeUndefined();
   });
+
+  it("builds resourceKey for sku-slices.patch-by-date", () => {
+    const definition = getApiTaskKindDefinition("sku-slices.patch-by-date");
+    expect(definition?.oldPath).toBe("PATCH /api/sku-slices/sku/:skuId");
+    expect(definition?.getResourceKey?.({ skuId: "507f1f77bcf86cd799439011" })).toBe(
+      "sku:507f1f77bcf86cd799439011",
+    );
+  });
 });

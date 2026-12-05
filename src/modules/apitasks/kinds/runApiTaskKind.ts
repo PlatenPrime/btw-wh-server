@@ -7,6 +7,7 @@ import {
 } from "./apiTaskRunTypes.js";
 import {
   runSkugrsFillSkus,
+  runSkuSlicesPatchByDate,
   runSkuSlicesPostCorrectionsRun,
   runSkuSlicesSkugrRunToday,
   runSkuSlicesStockBandBatchCorrect,
@@ -31,6 +32,7 @@ const RUNNERS: Record<ApiTaskKind, ApiTaskKindRunner> = {
   "sku-slices.skugr-run-today": runSkuSlicesSkugrRunToday,
   "sku-slices.post-corrections.run": runSkuSlicesPostCorrectionsRun,
   "sku-slices.stock-band.batch-correct": runSkuSlicesStockBandBatchCorrect,
+  "sku-slices.patch-by-date": runSkuSlicesPatchByDate,
   "slice-compensation.run": runSliceCompensationRun,
   "skugrs.fill-skus": runSkugrsFillSkus,
   "grabo-skus.sync": runGraboSkusSync,

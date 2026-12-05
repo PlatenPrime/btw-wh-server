@@ -4,6 +4,7 @@ import { toSliceDate } from "../../../../../utils/sliceDate.js";
 import type { PatchSkuSliceByDateInput } from "../schemas/patchSkuSliceByDateSchema.js";
 import { afterSkuSliceStockMutation } from "../../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 import { getDayPoint, upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
+import { throwIfAborted } from "../../../../apitasks/kinds/apiTaskRunTypes.js";
 
 export type PatchSkuSliceByDateResult = {
   productId: string;
@@ -12,6 +13,11 @@ export type PatchSkuSliceByDateResult = {
   price: number;
   previous: ISkuSliceDataItem | null;
   created: boolean;
+};
+
+export type PatchSkuSliceByDateOptions = {
+  signal?: AbortSignal;
+  onProgress?: (done: number, total: number, message?: string) => void;
 };
 
 export function readPreviousPoint(item: unknown): ISkuSliceDataItem | null {
@@ -28,7 +34,10 @@ export function readPreviousPoint(item: unknown): ISkuSliceDataItem | null {
  */
 export async function patchSkuSliceByDateUtil(
   input: PatchSkuSliceByDateInput,
+  options?: PatchSkuSliceByDateOptions,
 ): Promise<PatchSkuSliceByDateResult | null> {
+  throwIfAborted(options?.signal);
+
   const sku = await Sku.findById(input.skuId).select("konkName productId").lean();
   if (!sku) return null;
 
@@ -41,15 +50,21 @@ export async function patchSkuSliceByDateUtil(
     price: input.price,
   };
 
+  options?.onProgress?.(0, 1, productId);
+  throwIfAborted(options?.signal);
+
   const previous = await getDayPoint(sku.konkName, productId, sliceDate);
   const created = previous == null;
   await upsertDayPoint(sku.konkName, productId, sliceDate, nextItem);
 
+  throwIfAborted(options?.signal);
   await afterSkuSliceStockMutation({
     konkName: sku.konkName,
     dayD: sliceDate,
     productIds: [productId],
   });
+
+  options?.onProgress?.(1, 1, productId);
 
   return {
     productId,

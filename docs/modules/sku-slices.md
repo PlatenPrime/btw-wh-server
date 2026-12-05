@@ -12,7 +12,7 @@
 
 Один документ на `(konkName, productId, month)`, где `month` — UTC midnight 1-го числа, `days` — карта `YYYY-MM-DD → { stock, price }` (включая sentinel `-1`). Уникальный индекс `(konkName, productId, month)`; дополнительный `(konkName, month)` для day-wide scan.
 
-Все write-пути (scrape, compensation, air ingest, PATCH, ручной band-spike, pack-flip) и read-пути отчётов/API точек идут через store-слой months. После мутаций stock/price пересчитывается manufacturer rollup (`SkuManufacturerDaySales` в [sku-reporting](sku-reporting.md)) за день `D` и `D+1`. Обычные write-пути ждут `afterSkuSliceStockMutation` синхронно. Air client PUT ставит `scheduleAfterSkuSliceStockMutation`: dirty-flag + singleflight + trailing coalesce в фоне, чтобы батч ingest не делал полный rematerialize на каждый SKU; у manufacturer sales краткое окно eventual consistency. Формула rollup: `stock === -1` → продажи дня = 0; рост остатка = поставка = 0; иначе `max(0, prev − curr)`; затем `Konk.recountDays`. Без forward-fill.
+Все write-пути (scrape, compensation, air ingest, PATCH, ручной band-spike, pack-flip) и read-пути отчётов/API точек идут через store-слой months. После мутаций stock/price пересчитывается manufacturer rollup (`SkuManufacturerDaySales` в [sku-reporting](sku-reporting.md)) за день `D` и `D+1`. Ручной `PATCH /api/sku-slices/sku/:skuId` ставит ApiTask `sku-slices.patch-by-date` (202 + poll); rematerialize выполняется в runner. Остальные обычные write-пути ждут `afterSkuSliceStockMutation` синхронно. Air client PUT ставит `scheduleAfterSkuSliceStockMutation`: dirty-flag + singleflight + trailing coalesce в фоне, чтобы батч ingest не делал полный rematerialize на каждый SKU; у manufacturer sales краткое окно eventual consistency. Формула rollup: `stock === -1` → продажи дня = 0; рост остатка = поставка = 0; иначе `max(0, prev − curr)`; затем `Konk.recountDays`. Без forward-fill.
 
 Backfill rollup: `npx tsx src/modules/sku-slices/scripts/runBackfillSkuSliceSales.ts --from YYYY-MM-DD --to YYYY-MM-DD [--konk name] [--apply]`.
 
@@ -60,7 +60,7 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 - `GET /api/sku-slices/day-invalid` — пагинация invalid точек дня
 - `GET /api/sku-slices/pack-flips` — проверка pack-flip за диапазон (без записи)
 - `GET /api/sku-slices/sku/:skuId` — точка на дату
-- `PATCH /api/sku-slices/sku/:skuId` — ручная запись stock/price (months upsert)
+- `PATCH /api/sku-slices/sku/:skuId` — ручная запись stock/price (ApiTask `sku-slices.patch-by-date`, 202)
 - `POST /api/sku-slices/band-spike/discover` — список SKU с выходом из полосы остатка
 - `POST /api/sku-slices/sku/:skuId/correct-band-spike` — клиентский RTL-corrector band-spike любого konk (preview/apply)
 - `POST /api/sku-slices/stock-bands/:bandId/discover` — discover по сохранённому диапазону

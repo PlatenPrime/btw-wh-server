@@ -117,4 +117,41 @@ describe("createApiTaskUtil", () => {
     release();
     await ApiTask.deleteMany({});
   });
+
+  it("returns 409 for duplicate sku-slices.patch-by-date on same skuId", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    setApiTaskExecutor(async () => {
+      await gate;
+    });
+
+    const params = {
+      skuId: "507f1f77bcf86cd799439011",
+      date: "2026-09-20",
+      stock: 3,
+      price: 110,
+    };
+    const first = await createApiTaskUtil({
+      kind: "sku-slices.patch-by-date",
+      params,
+      userId: "u1",
+      userRole: RoleType.ADMIN,
+    });
+    const second = await createApiTaskUtil({
+      kind: "sku-slices.patch-by-date",
+      params,
+      userId: "u2",
+      userRole: RoleType.ADMIN,
+    });
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.status).toBe(409);
+    }
+    release();
+    await ApiTask.deleteMany({});
+  });
 });

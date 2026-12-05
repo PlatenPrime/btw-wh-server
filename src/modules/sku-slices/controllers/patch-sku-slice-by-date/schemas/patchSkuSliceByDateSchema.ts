@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { dateStringSchema } from "../../../../sku-reporting/schemas/dateSchema.js";
 import { enumerateSliceDates } from "../../../../slices/utils/enumerateSliceDates.js";
+import { toSliceDate } from "../../../../../utils/sliceDate.js";
 
 const finiteNumberSchema = z.number().finite();
 
@@ -15,6 +16,12 @@ const stockPriceFields = {
   stock: finiteNumberSchema,
   price: finiteNumberSchema,
 };
+
+/** HTTP body (YYYY-MM-DD) or ApiTask params persisted as Date from Mongo. */
+export const patchSkuSliceReportingDateSchema = z.union([
+  dateStringSchema,
+  z.date().transform((value) => toSliceDate(value)),
+]);
 
 function refineDateRange(
   data: { dateFrom: Date; dateTo: Date },
@@ -40,8 +47,8 @@ function refineDateRange(
 }
 
 const dateRangeFields = {
-  dateFrom: dateStringSchema,
-  dateTo: dateStringSchema,
+  dateFrom: patchSkuSliceReportingDateSchema,
+  dateTo: patchSkuSliceReportingDateSchema,
 };
 
 /**
@@ -51,7 +58,7 @@ export const patchSkuSliceByDateSchema = z.union([
   z
     .object({
       skuId: skuIdSchema,
-      date: dateStringSchema,
+      date: patchSkuSliceReportingDateSchema,
       ...stockPriceFields,
     })
     .strict(),

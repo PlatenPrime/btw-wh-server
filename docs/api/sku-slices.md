@@ -164,7 +164,7 @@
 
 ### PATCH `/api/sku-slices/sku/:skuId`
 
-Ручная запись `stock`/`price` SKU в `SkuSliceMonth`. Режим XOR: либо одна дата `date`, либо диапазон `dateFrom`+`dateTo`, либо массив периодов `periods` (не вместе). Точка дня `days[YYYY-MM-DD]` создаётся или перезаписывается (upsert month-дока при необходимости). `0` и `-1` допустимы. Диапазон / каждый период: `dateFrom` ≤ `dateTo`, максимум 366 календарных дней; для `periods` — суммарно уникальных дней ≤ 366. Пересечения периодов допустимы (дни дедуплицируются).
+Постановка ApiTask `sku-slices.patch-by-date`: ручная запись `stock`/`price` SKU в `SkuSliceMonth` + rematerialize sales. Режим XOR: либо одна дата `date`, либо диапазон `dateFrom`+`dateTo`, либо массив периодов `periods` (не вместе). Точка дня `days[YYYY-MM-DD]` создаётся или перезаписывается (upsert month-дока при необходимости). `0` и `-1` допустимы. Диапазон / каждый период: `dateFrom` ≤ `dateTo`, максимум 366 календарных дней; для `periods` — суммарно уникальных дней ≤ 366. Пересечения периодов допустимы (дни дедуплицируются). Ответ **202**. Один активный patch на `skuId` (resourceKey). Поллинг: [apitasks](apitasks.md) / [apitasks-frontend](apitasks-frontend.md).
 
 **Path:** `skuId` — валидный ObjectId.
 
@@ -187,68 +187,68 @@
 - `stock` (number, finite, обязательно)
 - `price` (number, finite, обязательно)
 
-**Ответ 200 (один день):**
+**Ответ 202:**
 
 ```text
 {
-  message: string,
-  data: {
-    productId: string,
+  message: "Api task accepted",
+  data: { taskId, kind: "sku-slices.patch-by-date", status, phase, progress, pollIntervalMs, ... }
+}
+```
+
+**Результат задачи (`task.result` при `completed`):**
+
+Один день:
+
+```text
+{
+  productId: string,
+  date: Date (ISO),
+  stock: number,
+  price: number,
+  previous: { stock: number, price: number } | null,
+  created: boolean
+}
+```
+
+Диапазон:
+
+```text
+{
+  productId: string,
+  stock: number,
+  price: number,
+  dateFrom: Date (ISO),
+  dateTo: Date (ISO),
+  updatedCount: number,
+  days: Array<{
     date: Date (ISO),
-    stock: number,
-    price: number,
     previous: { stock: number, price: number } | null,
     created: boolean
-  }
+  }>
 }
 ```
 
-`previous` — прежняя точка, если ключ дня уже был; `null`, если точка создана. `created` — `true`, если точка дня создана этим запросом.
-
-**Ответ 200 (диапазон):**
+Периоды:
 
 ```text
 {
-  message: string,
-  data: {
-    productId: string,
-    stock: number,
-    price: number,
-    dateFrom: Date (ISO),
-    dateTo: Date (ISO),
-    updatedCount: number,
-    days: Array<{
-      date: Date (ISO),
-      previous: { stock: number, price: number } | null,
-      created: boolean
-    }>
-  }
+  productId: string,
+  stock: number,
+  price: number,
+  periods: Array<{ dateFrom: Date (ISO), dateTo: Date (ISO) }>,
+  updatedCount: number,
+  days: Array<{
+    date: Date (ISO),
+    previous: { stock: number, price: number } | null,
+    created: boolean
+  }>
 }
 ```
 
-**Ответ 200 (массив периодов):**
+`previous` — прежняя точка, если ключ дня уже был; `null`, если точка создана. `created` — `true`, если точка дня создана этой задачей. `updatedCount` / `days` — по уникальным дням после дедупликации пересечений.
 
-```text
-{
-  message: string,
-  data: {
-    productId: string,
-    stock: number,
-    price: number,
-    periods: Array<{ dateFrom: Date (ISO), dateTo: Date (ISO) }>,
-    updatedCount: number,
-    days: Array<{
-      date: Date (ISO),
-      previous: { stock: number, price: number } | null,
-      created: boolean
-    }>
-  }
-}
-```
-
-`updatedCount` / `days` — по уникальным дням после дедупликации пересечений.
-
-**Ошибки:** 400, 401, 403, 404 (нет SKU / нет productId), 500.
+**Ошибки постановки:** 400 валидация; 401; 403; 409 активная задача на тот же skuId; 429 лимит активных задач; 500. Отсутствие SKU / productId — `failed` у задачи (`error`: `Sku not found or sku has no productId`).
 
 ---
 
