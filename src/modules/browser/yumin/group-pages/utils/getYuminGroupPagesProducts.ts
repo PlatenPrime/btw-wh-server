@@ -18,6 +18,8 @@ export type YuminGroupPageProduct = {
   title: string;
   url: string;
   imageUrl: string;
+  /** Поле `sku` листинга. Пустая строка, если его нет. */
+  artikul: string;
 };
 
 export async function getYuminGroupPagesProducts(
@@ -68,11 +70,13 @@ export async function getYuminGroupPagesProducts(
       }
       const url = buildYuminProductPageUrl(currentUrl, item.url_key);
       const productId = String(item.id);
+      const artikul = (item.sku ?? "").replace(/\s+/g, " ").trim();
       products.set(productId, {
         productId,
         title,
         url,
         imageUrl,
+        artikul,
       });
     }
 

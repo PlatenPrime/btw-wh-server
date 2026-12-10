@@ -14,6 +14,7 @@ import { patchSkuSliceByDateUtil } from "../../../sku-slices/controllers/patch-s
 import { postSkuSlicePostCorrectionsSchema } from "../../../sku-slices/controllers/post-sku-slice-post-corrections/schemas/postSkuSlicePostCorrectionsSchema.js";
 import { runCompensatingSlicesForKonk } from "../../../slice-compensation/utils/runCompensatingSlicesForKonk.js";
 import { fillSkugrSkusFromBrowserUtil } from "../../../skugrs/utils/fillSkugrSkusFromBrowserUtil.js";
+import { formatSkugrFillEventDescription } from "../../../skugrs/utils/formatSkugrFillEventDescription.js";
 import { toSkugrDto } from "../../../skugrs/utils/toSkugrDto.js";
 import { UnsupportedKonkForGroupProductsError } from "../../../browser/group-products/fetchGroupProductsByKonkName.js";
 import { ServerSkugrFillDisabledError } from "../../../skugrs/utils/serverSkugrFillDisabledError.js";
@@ -232,16 +233,13 @@ export const runSkugrsFillSkus: ApiTaskKindRunner = async (params, options) => {
         userId: options.userId,
         department: "skugrs",
         type: "edit",
-        description:
-          'Заповнено товарну групу "' +
-          result.skugr.title +
-          '" (id: ' +
-          String(result.skugr._id) +
-          ") sku з парсера: створено " +
-          String(result.stats.created) +
-          ", прив'язано " +
-          String(result.stats.linkedExisting) +
-          " шт.",
+        description: formatSkugrFillEventDescription({
+          title: result.skugr.title,
+          skugrId: String(result.skugr._id),
+          created: result.stats.created,
+          linkedExisting: result.stats.linkedExisting,
+          updatedUrl: result.stats.updatedUrl,
+        }),
       });
     }
     return okApiTaskRun({

@@ -132,6 +132,7 @@ describe("postAirClientFillPageController", () => {
         skippedNonNewskuManufacturer: 0,
         promotedFromNewsku: 0,
         linkedExisting: 0,
+        updatedUrl: 0,
         created: 1,
       },
       nextPageUrl: "https://airballoons.com.ua/g?page=2",

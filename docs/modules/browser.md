@@ -160,7 +160,7 @@ Per-competitor обёртки: `get*GroupPagesProducts` + Zod-схема (`group
 
 [`group-products/fetchGroupProductsByKonkName`](../../src/modules/browser/group-products/fetchGroupProductsByKonkName.ts) маршрутизирует запрос к нужному конкуренту. Поддерживаются: yumi, yumin, air, sharte, balun, perfect, svbum, dojdevik, partymall. Sharik не поддерживается для group-products.
 
-Возвращает `GroupBrowserProduct[]`: `{ title, url, imageUrl, productId }` — для создания SKU в `skugrs`.
+Возвращает `GroupBrowserProduct[]`: `{ title, url, imageUrl, productId }` и опциональный `artikul`, если листинг его отдал — для создания SKU в `skugrs`. У Yumin артикул берётся из поля `sku` ответа листинга; пустой `sku` в карточку не попадает.
 
 ## HTTP
 

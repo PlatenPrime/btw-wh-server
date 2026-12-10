@@ -33,6 +33,7 @@ vi.mock("../../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js", (
 }));
 
 import { getYumiGroupPagesProducts } from "../../yumi/group-pages/utils/getYumiGroupPagesProducts.js";
+import { getYuminGroupPagesProducts } from "../../yumin/group-pages/utils/getYuminGroupPagesProducts.js";
 import { getAirGroupPagesProducts } from "../../air/group-pages/utils/getAirGroupPagesProducts.js";
 import { getSvbumGroupPagesProducts } from "../../svbum/group-pages/utils/getSvbumGroupPagesProducts.js";
 import { getDojdevikGroupPagesProducts } from "../../dojdevik/group-pages/utils/getDojdevikGroupPagesProducts.js";
@@ -123,6 +124,29 @@ describe("fetchGroupProductsByKonkName", () => {
       maxPages: 2,
     });
     expect(result).toEqual([sampleRow]);
+  });
+
+  it("forwards trimmed yumin artikul", async () => {
+    vi.mocked(getYuminGroupPagesProducts).mockResolvedValue([
+      { ...sampleRow, artikul: "  G90-001  " },
+    ]);
+
+    const result = await fetchGroupProductsByKonkName("yumin", {
+      groupUrl: "https://yumi.market/api/products?category_id=1",
+    });
+
+    expect(result).toEqual([{ ...sampleRow, artikul: "G90-001" }]);
+  });
+
+  it("omits a blank yumin artikul", async () => {
+    vi.mocked(getYuminGroupPagesProducts).mockResolvedValue([{ ...sampleRow, artikul: "   " }]);
+
+    const result = await fetchGroupProductsByKonkName("yumin", {
+      groupUrl: "https://yumi.market/api/products?category_id=1",
+    });
+
+    expect(result).toEqual([sampleRow]);
+    expect(result[0]).not.toHaveProperty("artikul");
   });
 
   it("throws UnsupportedKonkForGroupProductsError for unknown konk", async () => {

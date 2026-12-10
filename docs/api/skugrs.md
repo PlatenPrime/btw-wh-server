@@ -76,7 +76,7 @@
 
 ### POST `/api/skugrs/id/:id/fill-skus`
 
-**410** `API_TASKS_MIGRATED`, kind `skugrs.fill-skus`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId, maxPages? }`. Для air при idle по-прежнему клиентский `fill-page`.
+**410** `API_TASKS_MIGRATED`, kind `skugrs.fill-skus`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId, maxPages? }`. Для air при idle по-прежнему клиентский `fill-page`. Результат задачи содержит те же `stats`, что ответ `fill-page`, включая `updatedUrl` — сколько существующих Sku получили новый `url`.
 
 ---
 
@@ -139,6 +139,7 @@
       "skippedNonNewskuManufacturer": 0,
       "promotedFromNewsku": 0,
       "linkedExisting": 0,
+      "updatedUrl": 0,
       "created": 0
     },
     "nextPageUrl": null,

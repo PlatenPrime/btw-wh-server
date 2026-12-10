@@ -23,10 +23,21 @@ describe("yuminProductsPageSchema", () => {
           id: 1,
           name: "Ball",
           url_key: "ball",
+          sku: "G90-001",
           base_image: { large_image_url: "https://cdn/a.jpg" },
         },
       ],
       links: { next: null },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.data[0]!.sku).toBe("G90-001");
+    }
+  });
+
+  it("accepts null sku", () => {
+    const result = yuminProductsPageSchema.safeParse({
+      data: [{ id: 1, name: "Ball", url_key: "ball", sku: null }],
     });
     expect(result.success).toBe(true);
   });

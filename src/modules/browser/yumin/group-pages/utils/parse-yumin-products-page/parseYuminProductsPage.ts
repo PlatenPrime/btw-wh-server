@@ -6,6 +6,7 @@ export const yuminProductsPageSchema = z.object({
       id: z.number(),
       name: z.string(),
       url_key: z.string(),
+      sku: z.string().nullable().optional(),
       base_image: z
         .object({
           large_image_url: z.string().optional(),

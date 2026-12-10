@@ -7,6 +7,8 @@ export type GroupBrowserProduct = {
   imageUrl: string;
   /** Ид товара со страницы конкурента (до склейки с konkName). */
   productId: string;
+  /** Артикул с листинга, если конкурент его отдаёт. Пустое значение не передаётся. */
+  artikul?: string;
 };
 
 export type FetchGroupProductsInput = {

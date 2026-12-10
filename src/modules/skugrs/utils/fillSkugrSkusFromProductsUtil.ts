@@ -5,13 +5,16 @@ import { toCanonicalSkuProductId } from "../../skus/utils/toCanonicalSkuProductI
 import type { GroupBrowserProduct } from "../../browser/group-products/types.js";
 import type { ISkugr } from "../models/Skugr.js";
 import { Skugr } from "../models/Skugr.js";
+import { classifyFillListingRow } from "./classifyFillListingRow.js";
+import { decideFillMembership } from "./decideFillMembership.js";
 
 const BULK_WRITE_CHUNK_SIZE = 500;
 
-type ExistingSkuByUrl = {
+type SkuIdentityRow = {
   _id: mongoose.Types.ObjectId;
   url: string;
   productId: string;
+  artikul: string;
   prodName: string;
 };
 
@@ -24,6 +27,7 @@ export type FillSkugrSkusFromBrowserStats = {
   skippedNonNewskuManufacturer: number;
   promotedFromNewsku: number;
   linkedExisting: number;
+  updatedUrl: number;
   created: number;
 };
 
@@ -37,11 +41,13 @@ const emptyStatsTail = {
   skippedNonNewskuManufacturer: 0,
   promotedFromNewsku: 0,
   linkedExisting: 0,
+  updatedUrl: 0,
   created: 0,
 } as const;
 
 /**
  * Привязывает/создаёт Sku по уже распарсенным карточкам листинга. Без сети.
+ * Совпадение productId и непустого artikul при новом URL переписывает ссылку существующего Sku.
  */
 export async function fillSkugrSkusFromProductsUtil(
   skugr: ISkugr,
@@ -78,15 +84,24 @@ export async function fillSkugrSkusFromProductsUtil(
   }
 
   const urls = deduped.map((row) => row.url);
+  const canonicalByUrl = new Map<string, string>();
+  for (const row of deduped) {
+    canonicalByUrl.set(row.url, toCanonicalSkuProductId(skugr.konkName, row.productId.trim()));
+  }
+  const canonicalProductIds = [...new Set(canonicalByUrl.values())];
 
-  const existingSkus = await Sku.find({ url: { $in: urls } })
-    .select("_id url productId prodName")
-    .lean<ExistingSkuByUrl[]>()
+  const identityRows = await Sku.find({
+    $or: [{ url: { $in: urls } }, { productId: { $in: canonicalProductIds } }],
+  })
+    .select("_id url productId artikul prodName")
+    .lean<SkuIdentityRow[]>()
     .exec();
 
-  const urlToExisting = new Map<string, ExistingSkuByUrl>();
-  for (const s of existingSkus) {
-    urlToExisting.set(s.url, s);
+  const urlToExisting = new Map<string, SkuIdentityRow>();
+  const ownerByProductId = new Map<string, SkuIdentityRow>();
+  for (const row of identityRows) {
+    urlToExisting.set(row.url, row);
+    ownerByProductId.set(row.productId, row);
   }
 
   const groupSkuIdSet = new Set(skugr.skus.map((id) => id.toString()));
@@ -94,7 +109,9 @@ export async function fillSkugrSkusFromProductsUtil(
 
   const linkIds: mongoose.Types.ObjectId[] = [];
   const promoteFromNewskuIds = new Set<string>();
+  const pendingUrlByOwnerId = new Map<string, string>();
   let skippedNonNewskuManufacturer = 0;
+  let skippedProductIdConflict = 0;
 
   const toInsert: Array<{
     konkName: string;
@@ -105,45 +122,67 @@ export async function fillSkugrSkusFromProductsUtil(
     imageUrl: string;
   }> = [];
 
-  for (const row of deduped) {
-    const rawPid = row.productId.trim();
-    const canonicalPid = toCanonicalSkuProductId(skugr.konkName, rawPid);
-    const existing = urlToExisting.get(row.url);
-    if (existing) {
-      if (groupSkuIdSet.has(existing._id.toString())) {
-        skippedAlreadyInGroup += 1;
-        continue;
-      }
-      if (isNewskuGroup && existing.prodName !== NEWSKU_PROD_NAME) {
-        skippedNonNewskuManufacturer += 1;
-        continue;
-      }
-      if (!isNewskuGroup && existing.prodName === NEWSKU_PROD_NAME) {
-        promoteFromNewskuIds.add(existing._id.toString());
-      }
-      linkIds.push(existing._id);
-    } else {
-      toInsert.push({
-        konkName: skugr.konkName,
-        prodName: skugr.prodName,
-        productId: canonicalPid,
-        title: row.title,
-        url: row.url,
-        imageUrl: row.imageUrl,
-      });
+  const applyMembership = (existing: { _id: mongoose.Types.ObjectId; prodName: string }) => {
+    const decision = decideFillMembership({
+      skuId: existing._id.toString(),
+      prodName: existing.prodName,
+      groupSkuIds: groupSkuIdSet,
+      isNewskuGroup,
+    });
+    if (decision.kind === "already-in-group") {
+      skippedAlreadyInGroup += 1;
+      return;
     }
+    if (decision.kind === "skip-non-newsku") {
+      skippedNonNewskuManufacturer += 1;
+      return;
+    }
+    if (decision.promoteFromNewsku) {
+      promoteFromNewskuIds.add(existing._id.toString());
+    }
+    linkIds.push(existing._id);
+  };
+
+  for (const row of deduped) {
+    const canonicalPid = canonicalByUrl.get(row.url) ?? "";
+    const urlOwner = urlToExisting.get(row.url);
+    const pidOwner = ownerByProductId.get(canonicalPid);
+    const kind = classifyFillListingRow({
+      row,
+      ...(urlOwner && { urlOwner: { id: urlOwner._id.toString(), url: urlOwner.url } }),
+      ...(pidOwner && {
+        pidOwner: {
+          id: pidOwner._id.toString(),
+          url: pidOwner.url,
+          artikul: pidOwner.artikul,
+        },
+      }),
+    });
+
+    if (kind === "conflict") {
+      skippedProductIdConflict += 1;
+      continue;
+    }
+    if (kind === "link-url-owner" && urlOwner) {
+      applyMembership(urlOwner);
+      continue;
+    }
+    if (kind === "retarget" && pidOwner) {
+      pendingUrlByOwnerId.set(pidOwner._id.toString(), row.url);
+      applyMembership(pidOwner);
+      continue;
+    }
+
+    toInsert.push({
+      konkName: skugr.konkName,
+      prodName: skugr.prodName,
+      productId: canonicalPid,
+      title: row.title,
+      url: row.url,
+      imageUrl: row.imageUrl,
+    });
   }
 
-  const promotedFromNewsku = promoteFromNewskuIds.size;
-  if (promoteFromNewskuIds.size > 0) {
-    const oidList = [...promoteFromNewskuIds].map((id) => new mongoose.Types.ObjectId(id));
-    await Sku.updateMany(
-      { _id: { $in: oidList }, prodName: NEWSKU_PROD_NAME },
-      { $set: { prodName: skugr.prodName } },
-    ).exec();
-  }
-
-  let skippedProductIdConflict = 0;
   const uniqueToInsert: typeof toInsert = [];
   const seenBatchPid = new Set<string>();
   for (const doc of toInsert) {
@@ -156,12 +195,15 @@ export async function fillSkugrSkusFromProductsUtil(
   }
 
   const insertProductIds = [...new Set(uniqueToInsert.map((d) => d.productId))];
-  const takenByProductId = await Sku.find({
-    productId: { $in: insertProductIds },
-  })
-    .select("productId url")
-    .lean()
-    .exec();
+  const takenByProductId =
+    insertProductIds.length === 0
+      ? []
+      : await Sku.find({
+          productId: { $in: insertProductIds },
+        })
+          .select("productId url")
+          .lean()
+          .exec();
   const takenPidSet = new Set(takenByProductId.map((d) => d.productId));
 
   const toInsertFiltered = uniqueToInsert.filter((doc) => {
@@ -171,6 +213,28 @@ export async function fillSkugrSkusFromProductsUtil(
     skippedProductIdConflict += 1;
     return false;
   });
+
+  const updatedUrl = pendingUrlByOwnerId.size;
+  const urlUpdateEntries = [...pendingUrlByOwnerId.entries()];
+  for (let i = 0; i < urlUpdateEntries.length; i += BULK_WRITE_CHUNK_SIZE) {
+    const chunk = urlUpdateEntries.slice(i, i + BULK_WRITE_CHUNK_SIZE);
+    const operations: AnyBulkWriteOperation[] = chunk.map(([id, url]) => ({
+      updateOne: {
+        filter: { _id: new mongoose.Types.ObjectId(id) },
+        update: { $set: { url } },
+      },
+    }));
+    await Sku.bulkWrite(operations, { ordered: false });
+  }
+
+  const promotedFromNewsku = promoteFromNewskuIds.size;
+  if (promoteFromNewskuIds.size > 0) {
+    const oidList = [...promoteFromNewskuIds].map((id) => new mongoose.Types.ObjectId(id));
+    await Sku.updateMany(
+      { _id: { $in: oidList }, prodName: NEWSKU_PROD_NAME },
+      { $set: { prodName: skugr.prodName } },
+    ).exec();
+  }
 
   const insertedIds: mongoose.Types.ObjectId[] = [];
 
@@ -205,6 +269,7 @@ export async function fillSkugrSkusFromProductsUtil(
       skippedNonNewskuManufacturer,
       promotedFromNewsku,
       linkedExisting: linkIds.length,
+      updatedUrl,
       created: insertedIds.length,
     },
   };

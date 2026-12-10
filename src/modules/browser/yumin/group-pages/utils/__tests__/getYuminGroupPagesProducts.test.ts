@@ -22,11 +22,13 @@ function apiProduct(
   name: string,
   urlKey: string,
   image = "https://yumi.market/cache/large/p.webp",
+  sku?: string | null,
 ) {
   return {
     id,
     name,
     url_key: urlKey,
+    ...(sku !== undefined ? { sku } : {}),
     base_image: { large_image_url: image },
   };
 }
@@ -169,6 +171,40 @@ describe("getYuminGroupPagesProducts", () => {
     const result = await getYuminGroupPagesProducts({ groupUrl: GROUP_URL });
 
     expect(result[0]!.imageUrl).toBe("https://yumi.market/o.webp");
+  });
+
+  it("maps listing sku onto artikul and collapses whitespace", async () => {
+    vi.mocked(browserGet).mockResolvedValue(
+      jsonPage(
+        [
+          apiProduct(
+            111,
+            "Gemar",
+            "gemar-bilyy",
+            "https://yumi.market/cache/large/p.webp",
+            "  G90  001  ",
+          ),
+        ],
+        null,
+      ),
+    );
+
+    const result = await getYuminGroupPagesProducts({ groupUrl: GROUP_URL });
+
+    expect(result[0]!.artikul).toBe("G90 001");
+  });
+
+  it("sets empty artikul when sku is null", async () => {
+    vi.mocked(browserGet).mockResolvedValue(
+      jsonPage(
+        [apiProduct(112, "Gemar", "gemar-null", "https://yumi.market/cache/large/p.webp", null)],
+        null,
+      ),
+    );
+
+    const result = await getYuminGroupPagesProducts({ groupUrl: GROUP_URL });
+
+    expect(result[0]!.artikul).toBe("");
   });
 
   it("uses medium_image_url when large is missing", async () => {

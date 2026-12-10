@@ -23,12 +23,16 @@ async function fetchGroupPagesProductsVia(
   fetcher: (args: FetchGroupProductsInput) => Promise<ReadonlyArray<GroupPageProductRow>>,
 ): Promise<GroupBrowserProduct[]> {
   const rows = await fetcher(buildGroupPagesFetchArgs(input));
-  return rows.map((p) => ({
-    title: p.title,
-    url: p.url,
-    imageUrl: p.imageUrl,
-    productId: p.productId,
-  }));
+  return rows.map((p) => {
+    const artikul = p.artikul?.replace(/\s+/g, " ").trim();
+    return {
+      title: p.title,
+      url: p.url,
+      imageUrl: p.imageUrl,
+      productId: p.productId,
+      ...(artikul ? { artikul } : {}),
+    };
+  });
 }
 
 export class UnsupportedKonkForGroupProductsError extends Error {
