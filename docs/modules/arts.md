@@ -51,7 +51,7 @@ BtradeStock представляет информацию об остатках 
 - Query параметры:
   - `page` (string, опционально, по умолчанию "1") - номер страницы
   - `limit` (string, опционально, по умолчанию "10") - количество элементов на странице
-  - `search` (string, опционально) - поисковый запрос по artikul, prodName, nameukr или namerus
+  - `search` (string, опционально) - поисковый запрос по artikul, prodName, nameukr, namerus или bar
 
 **Ответ:**
 

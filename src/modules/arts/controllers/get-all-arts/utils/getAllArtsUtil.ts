@@ -26,6 +26,7 @@ export const getAllArtsUtil = async ({
           { prodName: { $regex: search, $options: "i" } },
           { nameukr: { $regex: search, $options: "i" } },
           { namerus: { $regex: search, $options: "i" } },
+          { bar: { $regex: search, $options: "i" } },
         ],
       }
     : {};

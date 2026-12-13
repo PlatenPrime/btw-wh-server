@@ -10,7 +10,7 @@
 
 **Доступ:** checkAuth + checkRoles(USER).
 
-**Запрос:** query — `page` (number, по умолчанию 1), `limit` (1–100, по умолчанию 10), `search` (string, опционально; поиск по `artikul`, `prodName`, `nameukr`, `namerus`).
+**Запрос:** query — `page` (number, по умолчанию 1), `limit` (1–100, по умолчанию 10), `search` (string, опционально; поиск по `artikul`, `prodName`, `nameukr`, `namerus`, `bar`).
 
 **Ответ 200:** `{ data: Array<Art>, total: number, page: number, totalPages: number }`.
 

@@ -123,6 +123,28 @@ describe("getAllArtsUtil", () => {
     expect(result.arts[0].prodName).toBe("Gemar");
   });
 
+  it("возвращает результаты поиска по bar", async () => {
+    await Art.create({
+      artikul: "ART-001",
+      bar: "4820001234567",
+      zone: "A1",
+    });
+    await Art.create({
+      artikul: "ART-002",
+      bar: "4820007654321",
+      zone: "A2",
+    });
+
+    const result = await getAllArtsUtil({
+      page: 1,
+      limit: 10,
+      search: "1234567",
+    });
+
+    expect(result.arts).toHaveLength(1);
+    expect(result.arts[0].bar).toBe("4820001234567");
+  });
+
   it("возвращает пустой массив когда артикулов нет", async () => {
     const result = await getAllArtsUtil({
       page: 1,
