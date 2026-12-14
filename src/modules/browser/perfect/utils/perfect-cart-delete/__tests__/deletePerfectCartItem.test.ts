@@ -43,9 +43,7 @@ describe("deletePerfectCartItem", () => {
       proxyUrl: "http://user:pass@proxy.example:50100",
     });
 
-    expect(resolveBrowserProxyAgents).toHaveBeenCalledWith(
-      "http://user:pass@proxy.example:50100",
-    );
+    expect(resolveBrowserProxyAgents).toHaveBeenCalledWith("http://user:pass@proxy.example:50100");
     expect(post).toHaveBeenCalledWith(
       "https://perfectparty.in.ua/cart",
       expect.any(String),
