@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BrowserOriginBlockedError } from "../../../utils/browserOriginBlockedError.js";
 import { getPerfectStockController } from "../getPerfectStockController.js";
 import { getPerfectStockData } from "../../utils/getPerfectStockData.js";
 
@@ -75,5 +76,19 @@ describe("getPerfectStockController", () => {
 
     expect(responseStatus.code).toBe(500);
     expect(responseJson.message).toBe("Server error");
+  });
+
+  it("404 when ORIGIN_BLOCKED", async () => {
+    vi.mocked(getPerfectStockData).mockRejectedValue(
+      new BrowserOriginBlockedError("Perfect origin blocked (HTTP 403)", { httpStatus: 403 }),
+    );
+    const req = {
+      query: { link: "https://perfectparty.in.ua/product/16467" },
+    } as unknown as Request;
+
+    await getPerfectStockController(req, res);
+
+    expect(responseStatus.code).toBe(404);
+    expect(responseJson.message).toBe("Товар не найден или данные недоступны");
   });
 });

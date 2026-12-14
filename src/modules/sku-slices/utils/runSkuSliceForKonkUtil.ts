@@ -399,6 +399,7 @@ async function runStandardSkuSliceLoop(args: {
   counters: SliceCounters;
 }): Promise<SkuSliceAbortReason | null> {
   const { konkName, sliceDate, withPid, counters } = args;
+  const consecutiveInvalid = konkName.trim().toLowerCase() === "perfect" ? { value: 0 } : undefined;
 
   for (let i = 0; i < withPid.length; i++) {
     const sku = withPid[i]!;
@@ -414,6 +415,7 @@ async function runStandardSkuSliceLoop(args: {
       counters,
       listIndex: i,
       listTotal: withPid.length,
+      consecutiveInvalid,
     });
 
     if (isAbortOutcome(outcome)) {

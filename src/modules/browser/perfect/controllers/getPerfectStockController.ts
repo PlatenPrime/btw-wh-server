@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { isOriginBlockedError } from "../../utils/browserOriginBlockedError.js";
 import { logBrowserError } from "../../utils/browserRequest.js";
 import { getPerfectStockData } from "../utils/getPerfectStockData.js";
 import { getPerfectStockSchema } from "../utils/getPerfectStockSchema.js";
@@ -32,6 +33,12 @@ export const getPerfectStockController = async (req: Request, res: Response): Pr
       data,
     });
   } catch (error) {
+    if (isOriginBlockedError(error)) {
+      res.status(404).json({
+        message: "Товар не найден или данные недоступны",
+      });
+      return;
+    }
     logBrowserError("Error fetching Perfect stock by link:", error);
     if (!res.headersSent) {
       res.status(500).json({

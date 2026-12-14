@@ -466,6 +466,77 @@ describe("runSkuSliceForKonkUtil", () => {
     expect(getSkuStockDataUtil).toHaveBeenCalledTimes(15);
   });
 
+  it("perfect: aborts after 15 consecutive invalid in standard loop", async () => {
+    const skus = Array.from({ length: 20 }, (_, i) => ({
+      _id: { toString: () => `pid${i + 1}` },
+      productId: `perfect-${i + 1}`,
+    }));
+    vi.mocked(Skugr.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            skus: skus.map((s) => ({ toString: () => s._id.toString() })),
+          },
+        ]),
+      }),
+    } as any);
+    vi.mocked(Sku.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue(skus),
+      }),
+    } as any);
+    vi.mocked(getSkuStockDataUtil).mockReset();
+    vi.mocked(getSkuStockDataUtil).mockResolvedValue({ stock: -1, price: -1 });
+
+    const result = await runSkuSliceForKonkUtil("perfect", new Date("2025-03-01T12:00:00.000Z"));
+
+    expect(result).toEqual({
+      saved: true,
+      count: 0,
+      total: 20,
+      invalid: 15,
+      errors: 5,
+      abortReason: "consecutive_invalid",
+    });
+    expect(getSkuStockDataUtil).toHaveBeenCalledTimes(15);
+    expect(resetImpitClientCache).not.toHaveBeenCalled();
+  });
+
+  it("perfect: aborts remaining SKUs on ORIGIN_BLOCKED", async () => {
+    const skus = Array.from({ length: 5 }, (_, i) => ({
+      _id: { toString: () => `pid${i + 1}` },
+      productId: `perfect-${i + 1}`,
+    }));
+    vi.mocked(Skugr.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            skus: skus.map((s) => ({ toString: () => s._id.toString() })),
+          },
+        ]),
+      }),
+    } as any);
+    vi.mocked(Sku.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue(skus),
+      }),
+    } as any);
+    vi.mocked(getSkuStockDataUtil).mockReset();
+    vi.mocked(getSkuStockDataUtil)
+      .mockResolvedValueOnce({ stock: 1, price: 2 })
+      .mockRejectedValueOnce(
+        new BrowserOriginBlockedError("Perfect origin blocked (HTTP 403)", { httpStatus: 403 }),
+      );
+
+    const result = await runSkuSliceForKonkUtil("perfect", new Date("2025-03-01T12:00:00.000Z"));
+
+    expect(result.abortReason).toBe("origin_blocked");
+    expect(result.count).toBe(1);
+    expect(result.errors).toBe(4);
+    expect(ORIGIN_BLOCKED_CODE).toBe("ORIGIN_BLOCKED");
+    expect(getSkuStockDataUtil).toHaveBeenCalledTimes(2);
+  });
+
   it("air: 14 consecutive invalid then success does not abort", async () => {
     const skus = mockAirSkus(16);
     vi.mocked(Sku.find).mockReturnValue({

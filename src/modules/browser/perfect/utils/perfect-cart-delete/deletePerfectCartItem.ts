@@ -12,6 +12,7 @@ export async function deletePerfectCartItem(
     idCustomization: string;
     cookieHeader: string;
     productUrl: string;
+    proxyUrl?: string;
   },
 ): Promise<void> {
   try {
@@ -21,6 +22,7 @@ export async function deletePerfectCartItem(
       buildPerfectDeleteFromCartBody(params),
       params.cookieHeader,
       params.productUrl,
+      params.proxyUrl,
     );
   } catch (error) {
     logBrowserError("Perfect cart delete failed:", error);

@@ -11,6 +11,7 @@ export async function tryPerfectRefreshStock(
   pageTitle: string,
   formData: string,
   cookieHeader: string,
+  proxyUrl?: string,
 ): Promise<{ info: PerfectProductInfo | null; cookieHeader: string }> {
   try {
     const refreshResp = await postPerfectAjax(
@@ -19,6 +20,7 @@ export async function tryPerfectRefreshStock(
       formData,
       cookieHeader,
       productUrl,
+      proxyUrl,
     );
     if (refreshResp.status >= 400) {
       return { info: null, cookieHeader: refreshResp.cookieHeader };

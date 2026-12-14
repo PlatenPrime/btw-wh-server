@@ -3,6 +3,7 @@ import {
   mergeCookies,
   pickHeaderCaseInsensitive,
 } from "../../../utils/merge-response-cookies/mergeResponseCookies.js";
+import { resolvePerfectProxyRequestAgents } from "../perfect-http-proxy/perfectHttpProxy.js";
 
 export const PERFECT_CART_URL = "https://perfectparty.in.ua/cart";
 
@@ -34,9 +35,11 @@ export async function postPerfectAjax(
   formData: string,
   cookieHeader: string,
   referer: string,
+  proxyUrl?: string,
 ): Promise<PerfectAjaxPostResult> {
   const resp = await client.post<string>(url, formData, {
     ...BROWSER_TEXT_CONFIG,
+    ...resolvePerfectProxyRequestAgents(proxyUrl),
     headers: {
       ...PERFECT_AJAX_POST_HEADERS,
       Referer: referer,

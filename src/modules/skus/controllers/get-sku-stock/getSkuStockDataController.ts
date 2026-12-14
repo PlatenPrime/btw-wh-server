@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { isOriginBlockedError } from "../../../browser/utils/browserOriginBlockedError.js";
 import { logModuleError } from "../../../../logging/logModuleError.js";
 import { getSkuStockDataUtil, UNSUPPORTED_KONK_CODE } from "../../utils/getSkuStockDataUtil.js";
 import { getSkuByIdSchema } from "../get-sku-by-id/schemas/getSkuByIdSchema.js";
@@ -27,6 +28,12 @@ export const getSkuStockDataController = async (req: Request, res: Response): Pr
       if (err.code === UNSUPPORTED_KONK_CODE) {
         res.status(400).json({
           message: "Unsupported competitor for stock",
+        });
+        return;
+      }
+      if (isOriginBlockedError(error)) {
+        res.status(404).json({
+          message: "Товар не найден или данные недоступны",
         });
         return;
       }

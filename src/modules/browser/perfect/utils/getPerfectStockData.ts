@@ -1,3 +1,7 @@
+import {
+  BrowserOriginBlockedError,
+  isOriginBlockedError,
+} from "../../utils/browserOriginBlockedError.js";
 import { getBrowserAxios, logBrowserError } from "../../utils/browserRequest.js";
 import {
   mergeCookies,
@@ -6,6 +10,10 @@ import {
 import { BROWSER_TEXT_CONFIG } from "./perfect-ajax-post/perfectAjaxPost.js";
 import { tryPerfectDataProductFallback } from "./perfect-data-product-fallback/perfectDataProductFallback.js";
 import { fetchPerfectCartStockAndRelease } from "./perfect-fetch-cart-stock/fetchPerfectCartStockAndRelease.js";
+import {
+  getPerfectHttpProxyUrl,
+  resolvePerfectProxyRequestAgents,
+} from "./perfect-http-proxy/perfectHttpProxy.js";
 import { tryPerfectHtmlFallback } from "./perfect-html-fallback/perfectHtmlFallback.js";
 import { logPerfectUnavailableOutcome } from "./perfect-log-unavailable/logPerfectUnavailableOutcome.js";
 import type { PerfectProductInfo } from "./perfect-per-piece-stock/perfectProductInfo.js";
@@ -28,6 +36,8 @@ export type { PerfectProductInfo } from "./perfect-per-piece-stock/perfectProduc
 /**
  * Остаток и цена perfectparty.in.ua.
  * Порядок: data-product на карточке → ajax refresh (без корзины) → add-to-cart с delete в той же сессии.
+ * HTTP идёт через `SHARIK_HTTP_PROXY_URL` (тот же UA-прокси, что Sharik), если задан.
+ * HTTP 403 без карточки → ORIGIN_BLOCKED (срез abort; live API → 404).
  */
 export async function getPerfectStockData(link: string): Promise<PerfectProductInfo> {
   if (!link || typeof link !== "string") {
@@ -41,8 +51,12 @@ export async function getPerfectStockData(link: string): Promise<PerfectProductI
 
   try {
     const client = getBrowserAxios();
+    const proxyUrl = getPerfectHttpProxyUrl();
 
-    const htmlResponse = await client.get<string>(productUrl, BROWSER_TEXT_CONFIG);
+    const htmlResponse = await client.get<string>(productUrl, {
+      ...BROWSER_TEXT_CONFIG,
+      ...resolvePerfectProxyRequestAgents(proxyUrl),
+    });
     const html = String(htmlResponse.data ?? "");
     const htmlStatus = (htmlResponse as { status?: number }).status ?? 0;
     const hasProductPageHtml = isPerfectProductPageHtml(html);
@@ -51,6 +65,13 @@ export async function getPerfectStockData(link: string): Promise<PerfectProductI
     if (!html.trim()) {
       logPerfectUnavailableOutcome(productUrl, "empty body", htmlStatus, false);
       return withPerfectArtikul(PERFECT_UNAVAILABLE_OUTCOME, artikul);
+    }
+
+    if (!hasProductPageHtml && htmlStatus === 403) {
+      logPerfectUnavailableOutcome(productUrl, "not a product page", htmlStatus, false);
+      throw new BrowserOriginBlockedError("Perfect origin blocked (HTTP 403)", {
+        httpStatus: 403,
+      });
     }
 
     if (!hasProductPageHtml && htmlStatus >= 400) {
@@ -80,7 +101,7 @@ export async function getPerfectStockData(link: string): Promise<PerfectProductI
       return withPerfectArtikul(PERFECT_UNAVAILABLE_OUTCOME, artikul);
     }
 
-    const tokenResult = await resolvePerfectToken(client, html, cookieHeader);
+    const tokenResult = await resolvePerfectToken(client, html, cookieHeader, proxyUrl);
     cookieHeader = tokenResult.cookieHeader;
     const token = tokenResult.token;
     if (!token) {
@@ -103,6 +124,7 @@ export async function getPerfectStockData(link: string): Promise<PerfectProductI
       pageTitle,
       buildPerfectRefreshBody(productForm),
       cookieHeader,
+      proxyUrl,
     );
     cookieHeader = refreshResult.cookieHeader;
     if (refreshResult.info) return withPerfectArtikul(refreshResult.info, artikul);
@@ -119,10 +141,14 @@ export async function getPerfectStockData(link: string): Promise<PerfectProductI
         cookieHeader,
         htmlStatus,
         hasProductPageHtml,
+        proxyUrl,
       }),
       artikul,
     );
   } catch (error) {
+    if (isOriginBlockedError(error)) {
+      throw error;
+    }
     logBrowserError("Error fetching data from perfectparty product page:", error);
     return PERFECT_UNAVAILABLE_OUTCOME;
   }

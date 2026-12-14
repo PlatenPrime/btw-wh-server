@@ -1,11 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  BrowserOriginBlockedError,
+  ORIGIN_BLOCKED_CODE,
+} from "../../../utils/browserOriginBlockedError.js";
+import { getBrowserAxios, resolveBrowserProxyAgents } from "../../../utils/browserRequest.js";
+import { getPerfectHttpProxyUrl } from "../perfect-http-proxy/perfectHttpProxy.js";
 import { getPerfectStockData } from "../getPerfectStockData.js";
-import { getBrowserAxios } from "../../../utils/browserRequest.js";
 
 vi.mock("../../../utils/browserRequest.js", () => ({
   getBrowserAxios: vi.fn(),
   logBrowserError: vi.fn(),
+  resolveBrowserProxyAgents: vi.fn(),
 }));
+
+vi.mock("../perfect-http-proxy/perfectHttpProxy.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../perfect-http-proxy/perfectHttpProxy.js")>();
+  return {
+    ...actual,
+    getPerfectHttpProxyUrl: vi.fn(() => undefined),
+  };
+});
 
 const CART_URL = "https://perfectparty.in.ua/cart";
 
@@ -28,10 +42,45 @@ describe("getPerfectStockData", () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
+    vi.mocked(getPerfectHttpProxyUrl).mockReturnValue(undefined);
+    vi.mocked(resolveBrowserProxyAgents).mockReset();
+    vi.mocked(resolveBrowserProxyAgents).mockReturnValue(undefined);
     vi.mocked(getBrowserAxios).mockReturnValue({
       get: mockGet,
       post: mockPost,
     } as unknown as ReturnType<typeof getBrowserAxios>);
+  });
+
+  it("passes proxy agents on product GET when SHARIK proxy is set", async () => {
+    const httpAgent = { kind: "http" } as never;
+    const httpsAgent = { kind: "https" } as never;
+    vi.mocked(getPerfectHttpProxyUrl).mockReturnValue("http://user:pass@proxy.example:50100");
+    vi.mocked(resolveBrowserProxyAgents).mockReturnValue({ httpAgent, httpsAgent });
+    mockGet.mockResolvedValueOnce({
+      data: `
+        <html><head>
+          <meta property="product:price:amount" content="331">
+          <link itemprop="availability" href="https://schema.org/OutOfStock" />
+        </head><body>
+          <h1>Кулька латексна, 50 шт.</h1>
+          <script>{"token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","id_product":"16467"}</script>
+        </body></html>
+      `,
+      headers: {},
+    });
+
+    const result = await getPerfectStockData("https://perfectparty.in.ua/path/16467-item.html");
+
+    expect(result.source).toBe("html-oos");
+    expect(resolveBrowserProxyAgents).toHaveBeenCalledWith("http://user:pass@proxy.example:50100");
+    expect(mockGet).toHaveBeenCalledWith(
+      "https://perfectparty.in.ua/path/16467-item.html",
+      expect.objectContaining({
+        httpAgent,
+        httpsAgent,
+        proxy: false,
+      }),
+    );
   });
 
   function mockRefreshMissThenCart(
@@ -595,6 +644,28 @@ describe("getPerfectStockData", () => {
 
     expect(result).toEqual({ stock: -1, price: -1, source: "unavailable" });
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("throws ORIGIN_BLOCKED on HTTP 403 without product page", async () => {
+    mockGet.mockResolvedValueOnce({ status: 403, data: "<html>forbidden</html>" });
+
+    await expect(
+      getPerfectStockData("https://perfectparty.in.ua/path/16467-item.html"),
+    ).rejects.toMatchObject({
+      name: "BrowserOriginBlockedError",
+      code: ORIGIN_BLOCKED_CODE,
+      httpStatus: 403,
+    });
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("does not swallow ORIGIN_BLOCKED in outer catch", async () => {
+    const blocked = new BrowserOriginBlockedError("blocked", { httpStatus: 403 });
+    mockGet.mockRejectedValueOnce(blocked);
+
+    await expect(
+      getPerfectStockData("https://perfectparty.in.ua/path/16467-item.html"),
+    ).rejects.toBe(blocked);
   });
 
   it("returns negative outcome on request failure", async () => {

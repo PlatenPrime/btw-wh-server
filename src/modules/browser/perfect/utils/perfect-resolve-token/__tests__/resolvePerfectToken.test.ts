@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AxiosInstance } from "axios";
+import { resolvePerfectProxyRequestAgents } from "../../perfect-http-proxy/perfectHttpProxy.js";
 import { PERFECT_CART_SHOW_URL, resolvePerfectToken } from "../resolvePerfectToken.js";
 
 vi.mock("../../perfect-product-page-extract/perfectProductPageExtract.js", () => ({
@@ -8,6 +9,10 @@ vi.mock("../../perfect-product-page-extract/perfectProductPageExtract.js", () =>
     if (html.includes("token-from-cart")) return "cart-token";
     return null;
   }),
+}));
+
+vi.mock("../../perfect-http-proxy/perfectHttpProxy.js", () => ({
+  resolvePerfectProxyRequestAgents: vi.fn(() => undefined),
 }));
 
 describe("resolvePerfectToken", () => {
@@ -33,6 +38,30 @@ describe("resolvePerfectToken", () => {
       PERFECT_CART_SHOW_URL,
       expect.objectContaining({
         headers: { Cookie: "a=1" },
+      }),
+    );
+  });
+
+  it("applies proxy agents on cart show GET", async () => {
+    const httpAgent = { kind: "http" } as never;
+    const httpsAgent = { kind: "https" } as never;
+    vi.mocked(resolvePerfectProxyRequestAgents).mockReturnValue({
+      httpAgent,
+      httpsAgent,
+      proxy: false,
+    });
+    const get = vi.fn().mockResolvedValue({ data: "token-from-cart", headers: {} });
+    const client = { get } as unknown as AxiosInstance;
+
+    await resolvePerfectToken(client, "no-token", "", "http://proxy.example:1");
+
+    expect(resolvePerfectProxyRequestAgents).toHaveBeenCalledWith("http://proxy.example:1");
+    expect(get).toHaveBeenCalledWith(
+      PERFECT_CART_SHOW_URL,
+      expect.objectContaining({
+        httpAgent,
+        httpsAgent,
+        proxy: false,
       }),
     );
   });

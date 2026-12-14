@@ -20,6 +20,7 @@ export async function fetchPerfectCartStockAndRelease(
     cookieHeader: string;
     htmlStatus: number;
     hasProductPageHtml: boolean;
+    proxyUrl?: string;
   },
 ): Promise<PerfectProductInfo> {
   const addBody = buildPerfectAddToCartBody({
@@ -43,6 +44,7 @@ export async function fetchPerfectCartStockAndRelease(
       addBody,
       params.cookieHeader,
       params.productUrl,
+      params.proxyUrl,
     );
     deleteCookieHeader = cartResp.cookieHeader;
     if (cartResp.status >= 400) {
@@ -68,6 +70,7 @@ export async function fetchPerfectCartStockAndRelease(
       idCustomization: deleteIds.idCustomization,
       cookieHeader: deleteCookieHeader,
       productUrl: params.productUrl,
+      proxyUrl: params.proxyUrl,
     });
   }
 
