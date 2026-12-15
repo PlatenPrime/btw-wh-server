@@ -75,7 +75,7 @@ CSRF для add: токен из HTML, иначе cookie `csrf_token_company_sit
 
 Порядок опроса: `data-product.quantity` текущей комбинации на GET карточки; если quantity нет и страница не OOS — ajax `action=refresh` на URL карточки (склад не трогает); add-to-cart только если refresh не отдал quantity, сразу `delete=1` в той же сессии. `html-oos` — когда quantity нет и карточка реально распродана. OOS у related-миниатюр не затирает живой остаток основной позиции.
 
-HTTP stock (GET карточки + ajax refresh/cart/token) идёт через тот же UA HTTP-прокси, что Sharik: `SHARIK_HTTP_PROXY_URL` при `SHARIK_HTTP_PROXY_ENABLED`. Без env — прямой egress хоста. Датацентровый egress (Railway) без прокси получает от Perfect HTTP 403 без HTML карточки; это `ORIGIN_BLOCKED` (срез abort’ится, live stock → 404 без `data`). Дополнительно стандартный Perfect-срез считает consecutive `-1/-1` и abort’ится по тому же порогу, что Air consecutive invalid.
+HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_HTTP_PROXY_ENABLED` (сейчас **выключен** — временный эксперимент прямого egress без proxy RTT; Sharik по-прежнему на своём `SHARIK_HTTP_PROXY_URL`). Когда флаг снова включат — тот же UA HTTP-прокси, что Sharik. Датацентровый egress (Railway) без прокси часто получает HTTP 403 без HTML карточки; сейчас это soft `-1/-1` (срез **не** abort’ится и проходит весь каталог). Consecutive-invalid abort у Perfect снят. На Railway без прокси ожидаемы массовые `-1` до возврата прокси или другого обхода DC-блока.
 
 Фасовка («Штук в упаковці») читается из узлов infoblock карточки или строки характеристик, не из сплошного текста `#main`: иначе соседнее описание вида «100 мл…» склеивается с «1» в ложный pack `1100` и раздувает остаток / роняет цену за штуку.
 
@@ -105,7 +105,7 @@ HTTP stock (GET карточки + ajax refresh/cart/token) идёт через 
 
 На машине/сервере, где реально используется transport `playwright`, нужен установленный Chromium: `npx playwright install chromium`. Обычный boot и тесты без вызова Playwright-пути браузер не поднимают. Пакет `impit` тянет prebuilt native binary под платформу.
 
-Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Perfect, Balun и Dojdevik stock используют `getBrowserAxios` напрямую (cookie jar); Perfect дополнительно вешает per-request HttpsProxyAgent из `SHARIK_HTTP_PROXY_URL`. Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`. Cron срезов и контракт `{ stock, price }` / `-1` не меняются.
+Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Perfect, Balun и Dojdevik stock используют `getBrowserAxios` напрямую (cookie jar); Perfect может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`. Cron срезов и контракт `{ stock, price }` / `-1` не меняются.
 
 ### Сентинельные значения
 

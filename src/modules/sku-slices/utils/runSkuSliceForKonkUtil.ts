@@ -399,7 +399,6 @@ async function runStandardSkuSliceLoop(args: {
   counters: SliceCounters;
 }): Promise<SkuSliceAbortReason | null> {
   const { konkName, sliceDate, withPid, counters } = args;
-  const consecutiveInvalid = konkName.trim().toLowerCase() === "perfect" ? { value: 0 } : undefined;
 
   for (let i = 0; i < withPid.length; i++) {
     const sku = withPid[i]!;
@@ -415,7 +414,6 @@ async function runStandardSkuSliceLoop(args: {
       counters,
       listIndex: i,
       listTotal: withPid.length,
-      consecutiveInvalid,
     });
 
     if (isAbortOutcome(outcome)) {
@@ -439,7 +437,8 @@ async function runStandardSkuSliceLoop(args: {
  * Собирает срез по всем SKU конкурента: upsert документа, затем по каждому SKU
  * с паузой resolveSkuSliceRequestJitterMs(konk) (дефолт 500–1500 мс, air 2000–5000).
  * Air: чанки до 1000 fetch, паузы 10/100/1000, inter-chunk 45–60 мин + reset Impit.
- * ORIGIN_BLOCKED / unsupported / consecutive_invalid обрывает цикл; proactive chunk stop не пишет errors.
+ * ORIGIN_BLOCKED / unsupported / consecutive_invalid (air) обрывает цикл; Perfect consecutive abort снят.
+ * Proactive chunk stop не пишет errors.
  */
 export type SkuSliceKonkResult = {
   saved: boolean;

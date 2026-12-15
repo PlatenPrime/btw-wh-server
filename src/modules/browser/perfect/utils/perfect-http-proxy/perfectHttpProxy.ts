@@ -4,9 +4,19 @@ import { resolveBrowserProxyAgents } from "../../../utils/browserRequest.js";
 import { getSharikHttpProxyUrl } from "../../../sharik/utils/getSharikHttpProxyUrl.js";
 
 /**
- * Perfect stock/ajax использует тот же UA HTTP-прокси, что Sharik (`SHARIK_HTTP_PROXY_URL`).
+ * Вкл.: Perfect stock/ajax через тот же UA HTTP-прокси, что Sharik (`SHARIK_HTTP_PROXY_URL`).
+ * Сейчас false — временный эксперимент: прямой egress, без proxy RTT / ETIMEDOUT.
+ */
+export const PERFECT_HTTP_PROXY_ENABLED = false;
+
+/**
+ * URL HTTP-прокси для Perfect stock.
+ * Пока `PERFECT_HTTP_PROXY_ENABLED === false` всегда `undefined` (Sharik proxy не трогаем).
  */
 export function getPerfectHttpProxyUrl(): string | undefined {
+  if (!PERFECT_HTTP_PROXY_ENABLED) {
+    return undefined;
+  }
   return getSharikHttpProxyUrl();
 }
 

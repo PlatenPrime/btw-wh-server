@@ -1,7 +1,4 @@
-import {
-  BrowserOriginBlockedError,
-  isOriginBlockedError,
-} from "../../utils/browserOriginBlockedError.js";
+import { isOriginBlockedError } from "../../utils/browserOriginBlockedError.js";
 import { getBrowserAxios, logBrowserError } from "../../utils/browserRequest.js";
 import {
   mergeCookies,
@@ -36,8 +33,8 @@ export type { PerfectProductInfo } from "./perfect-per-piece-stock/perfectProduc
 /**
  * Остаток и цена perfectparty.in.ua.
  * Порядок: data-product на карточке → ajax refresh (без корзины) → add-to-cart с delete в той же сессии.
- * HTTP идёт через `SHARIK_HTTP_PROXY_URL` (тот же UA-прокси, что Sharik), если задан.
- * HTTP 403 без карточки → ORIGIN_BLOCKED (срез abort; live API → 404).
+ * HTTP-прокси: `PERFECT_HTTP_PROXY_ENABLED` (сейчас off — прямой egress; Sharik proxy не затрагивается).
+ * HTTP 403 без карточки → soft `-1/-1` (срез не abort’ится; временный эксперимент без прокси).
  */
 export async function getPerfectStockData(link: string): Promise<PerfectProductInfo> {
   if (!link || typeof link !== "string") {
@@ -65,13 +62,6 @@ export async function getPerfectStockData(link: string): Promise<PerfectProductI
     if (!html.trim()) {
       logPerfectUnavailableOutcome(productUrl, "empty body", htmlStatus, false);
       return withPerfectArtikul(PERFECT_UNAVAILABLE_OUTCOME, artikul);
-    }
-
-    if (!hasProductPageHtml && htmlStatus === 403) {
-      logPerfectUnavailableOutcome(productUrl, "not a product page", htmlStatus, false);
-      throw new BrowserOriginBlockedError("Perfect origin blocked (HTTP 403)", {
-        httpStatus: 403,
-      });
     }
 
     if (!hasProductPageHtml && htmlStatus >= 400) {

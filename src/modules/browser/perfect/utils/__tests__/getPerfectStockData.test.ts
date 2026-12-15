@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  BrowserOriginBlockedError,
-  ORIGIN_BLOCKED_CODE,
-} from "../../../utils/browserOriginBlockedError.js";
+import { BrowserOriginBlockedError } from "../../../utils/browserOriginBlockedError.js";
 import { getBrowserAxios, resolveBrowserProxyAgents } from "../../../utils/browserRequest.js";
 import { getPerfectHttpProxyUrl } from "../perfect-http-proxy/perfectHttpProxy.js";
 import { getPerfectStockData } from "../getPerfectStockData.js";
@@ -646,16 +643,12 @@ describe("getPerfectStockData", () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
-  it("throws ORIGIN_BLOCKED on HTTP 403 without product page", async () => {
+  it("returns unavailable on HTTP 403 without product page (no ORIGIN_BLOCKED abort)", async () => {
     mockGet.mockResolvedValueOnce({ status: 403, data: "<html>forbidden</html>" });
 
-    await expect(
-      getPerfectStockData("https://perfectparty.in.ua/path/16467-item.html"),
-    ).rejects.toMatchObject({
-      name: "BrowserOriginBlockedError",
-      code: ORIGIN_BLOCKED_CODE,
-      httpStatus: 403,
-    });
+    const result = await getPerfectStockData("https://perfectparty.in.ua/path/16467-item.html");
+
+    expect(result).toEqual({ stock: -1, price: -1, source: "unavailable" });
     expect(mockPost).not.toHaveBeenCalled();
   });
 
