@@ -20,4 +20,12 @@ describe("getBoxesByArtikulUtil", () => {
     expect(result).toHaveLength(2);
     expect(result.every((box) => box.artikul === "1234-5678")).toBe(true);
   });
+
+  it("sorts boxes of the same artikul by _id", async () => {
+    const first = await Box.create({ artikul: "1234-5678", barcodes: ["111"], quants: [10] });
+    const second = await Box.create({ artikul: "1234-5678", barcodes: ["222"], quants: [20] });
+    const result = await getBoxesByArtikulUtil("1234-5678");
+    const expectedIds = [first._id.toString(), second._id.toString()].sort();
+    expect(result.map((box) => box._id.toString())).toEqual(expectedIds);
+  });
 });
