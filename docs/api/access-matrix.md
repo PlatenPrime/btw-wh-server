@@ -73,6 +73,21 @@
 
 ---
 
+## `/api/boxes`
+
+| Метод  | Путь                | Аутентификация | Доступ   |
+| ------ | ------------------- | -------------- | -------- |
+| GET    | `/`                 | JWT            | ≥ USER   |
+| GET    | `/all`              | JWT            | ≥ USER   |
+| GET    | `/id/:id`           | JWT            | ≥ USER   |
+| GET    | `/bar/:barcode`     | JWT            | ≥ USER   |
+| GET    | `/artikul/:artikul` | JWT            | ≥ USER   |
+| POST   | `/`                 | JWT            | ≥ EDITOR |
+| PATCH  | `/id/:id`           | JWT            | ≥ EDITOR |
+| DELETE | `/id/:id`           | JWT            | ≥ ADMIN  |
+
+---
+
 ## `/api/asks`
 
 | Метод  | Путь            | Аутентификация | Доступ                                                                                                                                                            |

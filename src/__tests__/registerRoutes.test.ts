@@ -15,6 +15,10 @@ describe("registerRoutes", () => {
     expect(getApiRoutePrefixes()).toContain("/api/events");
   });
 
+  it("включает /api/boxes среди зарегистрированных prefix'ов", () => {
+    expect(getApiRoutePrefixes()).toContain("/api/boxes");
+  });
+
   it("включает /api/sku-stock-bands среди зарегистрированных prefix'ов", () => {
     expect(getApiRoutePrefixes()).toContain("/api/sku-stock-bands");
   });

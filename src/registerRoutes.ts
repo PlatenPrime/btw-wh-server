@@ -4,6 +4,7 @@ import artChartReportsRoute from "./modules/art-chart-reports/router.js";
 import artExcelReportsRoute from "./modules/art-excel-reports/router.js";
 import artSalesReportsRoute from "./modules/art-sales-reports/router.js";
 import artsRoute from "./modules/arts/router.js";
+import boxesRoute from "./modules/boxes/router.js";
 import asksRoute from "./modules/asks/router.js";
 import authRoute from "./modules/auth/router.js";
 import blocksRoute from "./modules/blocks/router.js";
@@ -40,6 +41,7 @@ export const API_ROUTES: ReadonlyArray<readonly [string, RequestHandler]> = [
   ["/api/variants", variantsRoute],
   ["/api/auth", authRoute],
   ["/api/arts", artsRoute],
+  ["/api/boxes", boxesRoute],
   ["/api/art-sales-reports", artSalesReportsRoute],
   ["/api/art-chart-reports", artChartReportsRoute],
   ["/api/art-excel-reports", artExcelReportsRoute],

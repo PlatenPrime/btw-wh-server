@@ -110,6 +110,7 @@ flowchart TB
 | Модуль   | Код                                              | API             | Документация                                                        |
 | -------- | ------------------------------------------------ | --------------- | ------------------------------------------------------------------- |
 | arts     | [`src/modules/arts/`](src/modules/arts/)         | `/api/arts`     | [API](docs/api/arts.md) · [концепция](docs/modules/arts.md)         |
+| boxes    | [`src/modules/boxes/`](src/modules/boxes/)       | `/api/boxes`    | [API](docs/api/boxes.md) · [концепция](docs/modules/boxes.md)       |
 | variants | [`src/modules/variants/`](src/modules/variants/) | `/api/variants` | [API](docs/api/variants.md) · [концепция](docs/modules/variants.md) |
 
 ### Конкуренты и парсинг

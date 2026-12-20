@@ -14,6 +14,7 @@ API системы управления складом предоставляе�
 - [API Btrade Slices](btrade-slices.md) — `/api/btrade-slices` — срезы Btrade
 - [API Auth](auth.md) — `/api/auth` — аутентификация и управление пользователями
 - [API Arts](arts.md) — `/api/arts` — артикулы
+- [API Boxes](boxes.md) — `/api/boxes` — типы коробок для создания позиций
 - [API Asks](asks.md) — `/api/asks` — заявки
 - [API Kasks](kasks.md) — `/api/kasks` — запросы доставить к кассе
 - [API Blocks](blocks.md) — `/api/blocks` — блоки
@@ -195,6 +196,7 @@ Authorization: Bearer <token>
 - [API Btrade Slices](btrade-slices.md)
 - [API Auth](auth.md)
 - [API Arts](arts.md)
+- [API Boxes](boxes.md)
 - [API Asks](asks.md)
 - [API Kasks](kasks.md)
 - [API Blocks](blocks.md)
@@ -215,4 +217,4 @@ Authorization: Bearer <token>
 - [API Grabo Skus](grabo-skus.md)
 - [API Slice Compensation](slice-compensation.md)
 
-Концептуальная документация модулей (сущности, связи, решения): [../modules/](../modules/) — auth, arts, asks, kasks, blocks, segs, zones, rows, pallets, [pallet-groups](../modules/pallet-groups.md), poses, defs, dels, konks, prods, skus, skugrs, sku-slices, [grabo-skus](../modules/grabo-skus.md), [browser](../modules/browser.md), [media](../modules/media.md), [btrade-slices](../modules/btrade-slices.md), [slices](../modules/slices.md), [slice-compensation](../modules/slice-compensation.md), variants, constants. Analogs удалены — см. [frontend: analogs-removed](../frontend/analogs-removed.md).
+Концептуальная документация модулей (сущности, связи, решения): [../modules/](../modules/) — auth, arts, boxes, asks, kasks, blocks, segs, zones, rows, pallets, [pallet-groups](../modules/pallet-groups.md), poses, defs, dels, konks, prods, skus, skugrs, sku-slices, [grabo-skus](../modules/grabo-skus.md), [browser](../modules/browser.md), [media](../modules/media.md), [btrade-slices](../modules/btrade-slices.md), [slices](../modules/slices.md), [slice-compensation](../modules/slice-compensation.md), variants, constants. Analogs удалены — см. [frontend: analogs-removed](../frontend/analogs-removed.md).

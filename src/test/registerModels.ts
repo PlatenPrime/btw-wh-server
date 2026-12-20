@@ -4,6 +4,7 @@
  */
 import "../modules/variants/models/Variant.js";
 import "../modules/arts/models/Art.js";
+import "../modules/boxes/models/Box.js";
 import "../modules/btrade-slices/models/BtradeSlice.js";
 import "../modules/btrade-slices/models/BtradeSliceMonth.js";
 import "../modules/asks/models/Ask.js";
