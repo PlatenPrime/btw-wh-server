@@ -3,15 +3,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDojdevikStockData } from "../getDojdevikStockData.js";
-import { getBrowserAxios } from "../../../utils/browserRequest.js";
+import { createPromUaImpitClient } from "../../../promua/http/createPromUaImpitClient.js";
 import {
   ADD_PRODUCT_TO_CART_QUERY,
   CART_CHANGE_PRODUCT_QUANTITY_QUERY,
   PROMUA_CART_PROBE_QUANTITY,
 } from "../../../promua/cart/promUaCartGraphqlQueries.js";
 
+vi.mock("../../../promua/http/createPromUaImpitClient.js", () => ({
+  createPromUaImpitClient: vi.fn(),
+}));
+
 vi.mock("../../../utils/browserRequest.js", () => ({
-  getBrowserAxios: vi.fn(),
   logBrowserError: vi.fn(),
 }));
 
@@ -66,19 +69,28 @@ const CHANGE_RECALCULATED = {
   },
 };
 
+function htmlOk(body: string, cookieHeader = "") {
+  return { status: 200, body, cookieHeader };
+}
+
+function postOk(body: unknown) {
+  return { status: 200, body, cookieHeader: "" };
+}
+
 describe("getDojdevikStockData", () => {
   const mockGet = vi.fn();
   const mockPost = vi.fn();
   const skuPageHtml = readFileSync(join(fixturesDir, "sku-page.txt"), "utf8");
+  const soldOutHtml = readFileSync(join(fixturesDir, "sku-page-soldout.txt"), "utf8");
 
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
-    vi.mocked(getBrowserAxios).mockReset();
-    vi.mocked(getBrowserAxios).mockReturnValue({
+    vi.mocked(createPromUaImpitClient).mockReset();
+    vi.mocked(createPromUaImpitClient).mockResolvedValue({
       get: mockGet,
       post: mockPost,
-    } as unknown as ReturnType<typeof getBrowserAxios>);
+    });
   });
 
   describe("Валидация входных данных", () => {
@@ -102,25 +114,17 @@ describe("getDojdevikStockData", () => {
   });
 
   it("returns per-piece price and piece stock from packs × packSize", async () => {
-    mockGet.mockResolvedValueOnce({
-      data: skuPageHtml,
-      headers: {
-        "set-cookie": ["csrf_token_company_site=cookie-csrf; Path=/"],
-      },
-    });
+    mockGet.mockResolvedValueOnce(htmlOk(skuPageHtml, "csrf_token_company_site=cookie-csrf"));
     mockPost
-      .mockResolvedValueOnce({ status: 200, data: ADD_SUCCESS, headers: {} })
-      .mockResolvedValueOnce({
-        status: 200,
-        data: CHANGE_RECALCULATED,
-        headers: {},
-      });
+      .mockResolvedValueOnce(postOk(ADD_SUCCESS))
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
 
     const result = await getDojdevikStockData(PRODUCT_URL);
 
     expect(result.price).toBe(1.7);
     expect(result.stock).toBe(3500);
     expect(result.title).toContain("Повітряні кулі прозорі");
+    expect(result.artikul).toBe("G90 00");
     expect(mockPost).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining("dojdevik.com.ua/bfg/graphql"),
@@ -159,19 +163,14 @@ describe("getDojdevikStockData", () => {
   });
 
   it("returns stock 0 when not orderable and HTML price exists", async () => {
-    mockGet.mockResolvedValueOnce({
-      data: skuPageHtml,
-      headers: {},
-    });
-    mockPost.mockResolvedValueOnce({
-      status: 200,
-      data: {
+    mockGet.mockResolvedValueOnce(htmlOk(skuPageHtml));
+    mockPost.mockResolvedValueOnce(
+      postOk({
         data: {
           cartAddProduct: { __typename: "ProductNotOrderableError" },
         },
-      },
-      headers: {},
-    });
+      }),
+    );
 
     const result = await getDojdevikStockData(PRODUCT_URL);
     expect(result.stock).toBe(0);
@@ -179,16 +178,28 @@ describe("getDojdevikStockData", () => {
     expect(result.title).toContain("Повітряні кулі прозорі");
   });
 
+  it("returns stock 0 from sold-out HTML without GraphQL", async () => {
+    mockGet.mockResolvedValueOnce(htmlOk(soldOutHtml));
+
+    const result = await getDojdevikStockData(
+      "https://dojdevik.com.ua/ua/p1112736210-vozdushnye-shary-makarun.html",
+    );
+    expect(result.stock).toBe(0);
+    expect(result.price).toBeGreaterThan(0);
+    expect(result.artikul).toBe("makarun10 06");
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   it("returns -1 when productId is missing in URL", async () => {
     await expect(getDojdevikStockData("https://dojdevik.com.ua/ua/catalog")).resolves.toEqual({
       stock: -1,
       price: -1,
     });
-    expect(getBrowserAxios).not.toHaveBeenCalled();
+    expect(createPromUaImpitClient).not.toHaveBeenCalled();
   });
 
   it("returns -1 when product page HTML is empty", async () => {
-    mockGet.mockResolvedValueOnce({ data: "  ", headers: {} });
+    mockGet.mockResolvedValueOnce(htmlOk("  "));
     await expect(getDojdevikStockData(PRODUCT_URL)).resolves.toEqual({
       stock: -1,
       price: -1,
@@ -196,18 +207,14 @@ describe("getDojdevikStockData", () => {
   });
 
   it("returns -1 when change qty is accepted without clamp", async () => {
-    mockGet.mockResolvedValueOnce({ data: skuPageHtml, headers: {} });
-    mockPost
-      .mockResolvedValueOnce({ status: 200, data: ADD_SUCCESS, headers: {} })
-      .mockResolvedValueOnce({
-        status: 200,
+    mockGet.mockResolvedValueOnce(htmlOk(skuPageHtml));
+    mockPost.mockResolvedValueOnce(postOk(ADD_SUCCESS)).mockResolvedValueOnce(
+      postOk({
         data: {
-          data: {
-            cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
-          },
+          cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
         },
-        headers: {},
-      });
+      }),
+    );
 
     await expect(getDojdevikStockData(PRODUCT_URL)).resolves.toEqual({
       stock: -1,
@@ -224,17 +231,10 @@ describe("getDojdevikStockData", () => {
   });
 
   it("falls back to GraphQL unit selling when HTML price is missing", async () => {
-    mockGet.mockResolvedValueOnce({
-      data: "<html>product without price</html>",
-      headers: {},
-    });
+    mockGet.mockResolvedValueOnce(htmlOk("<html>product without price</html>"));
     mockPost
-      .mockResolvedValueOnce({ status: 200, data: ADD_SUCCESS, headers: {} })
-      .mockResolvedValueOnce({
-        status: 200,
-        data: CHANGE_RECALCULATED,
-        headers: {},
-      });
+      .mockResolvedValueOnce(postOk(ADD_SUCCESS))
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
 
     await expect(getDojdevikStockData(PRODUCT_URL)).resolves.toEqual({
       stock: 35,

@@ -198,6 +198,32 @@ function resolveProxyUrl(proxyUrl: string | undefined): string | undefined {
   return trimmed;
 }
 
+export type FreshImpitClient = {
+  client: ImpitClientLike;
+  readCookieHeader: (url: string) => Promise<string>;
+};
+
+/**
+ * Новый Impit-клиент с собственным cookie jar и прямым egress (без proxy).
+ * Не кладётся в общий кэш `impitGet`, чтобы сессии разных scrape не пересекались.
+ */
+export async function createFreshImpitClient(): Promise<FreshImpitClient> {
+  const factory = await resolveImpitFactory();
+  const cookieJar = new CookieJar() as ImpitCookieJar;
+  const client = factory({
+    browser: "chrome",
+    timeout: BROWSER_REQUEST_TIMEOUT_MS,
+    cookieJar,
+  });
+  return {
+    client,
+    readCookieHeader: async (url: string) => {
+      const value = await cookieJar.getCookieString(url);
+      return typeof value === "string" ? value : "";
+    },
+  };
+}
+
 async function getOrCreateClient(proxyUrl: string | undefined): Promise<ImpitClientLike> {
   const key = proxyUrl ?? "";
   const cached = clientByProxyKey.get(key);

@@ -1,8 +1,4 @@
-import type { AxiosInstance } from "axios";
-import {
-  mergeCookies,
-  pickHeaderCaseInsensitive,
-} from "../../utils/merge-response-cookies/mergeResponseCookies.js";
+import type { PromUaHttpClient } from "../http/createPromUaImpitClient.js";
 
 export const BROWSER_TEXT_CONFIG = {
   responseType: "text" as const,
@@ -68,7 +64,7 @@ function buildGraphqlHeaders(
  * POST в `/bfg/graphql` с cookie jar и опциональным CSRF.
  */
 export async function postPromUaGraphql(
-  client: AxiosInstance,
+  client: PromUaHttpClient,
   input: PostPromUaGraphqlInput,
 ): Promise<PostPromUaGraphqlResult> {
   const origin = input.origin.replace(/\/$/, "");
@@ -80,23 +76,14 @@ export async function postPromUaGraphql(
       variables: input.variables,
       query: input.query,
     },
-    {
-      ...BROWSER_TEXT_CONFIG,
-      headers: buildGraphqlHeaders(origin, input.productUrl, input.cookieHeader, input.csrfToken),
-    },
+    buildGraphqlHeaders(origin, input.productUrl, input.cookieHeader, input.csrfToken),
   );
 
-  const cookieHeader = mergeCookies(
-    input.cookieHeader,
-    pickHeaderCaseInsensitive(
-      (response as { headers?: Record<string, unknown> }).headers ?? {},
-      "set-cookie",
-    ),
-  );
+  const cookieHeader = response.cookieHeader.trim() ? response.cookieHeader : input.cookieHeader;
 
   return {
-    status: (response as { status?: number }).status ?? 0,
-    body: response.data,
+    status: response.status,
+    body: response.body,
     cookieHeader,
   };
 }

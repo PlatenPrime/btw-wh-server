@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AxiosInstance } from "axios";
+import type { PromUaHttpClient } from "../../http/createPromUaImpitClient.js";
 import { buildPromUaGraphqlUrl, postPromUaGraphql } from "../postPromUaGraphql.js";
 
 const ORIGIN = "https://balun.com.ua";
@@ -19,13 +19,13 @@ describe("buildPromUaGraphqlUrl", () => {
 });
 
 describe("postPromUaGraphql", () => {
-  it("posts JSON, sends csrf/cookie, merges Set-Cookie", async () => {
+  it("posts JSON, sends csrf/cookie, keeps jar cookies", async () => {
     const post = vi.fn().mockResolvedValue({
       status: 200,
-      data: { data: { ok: true } },
-      headers: { "set-cookie": ["shopping-cart=new; Path=/"] },
+      body: { data: { ok: true } },
+      cookieHeader: "csrf_token_company_site=abc; cid=1; shopping-cart=new",
     });
-    const client = { post } as unknown as AxiosInstance;
+    const client = { get: vi.fn(), post } as unknown as PromUaHttpClient;
 
     const result = await postPromUaGraphql(client, {
       origin: ORIGIN,
@@ -49,14 +49,12 @@ describe("postPromUaGraphql", () => {
         query: "mutation X { x }",
       },
       expect.objectContaining({
-        headers: expect.objectContaining({
-          Cookie: "csrf_token_company_site=abc; cid=1",
-          "x-csrftoken": "csrf-from-page",
-          Referer: "https://balun.com.ua/ua/p1-x.html",
-          Origin: ORIGIN,
-          "X-Language": "uk",
-          "X-Requested-With": "XMLHttpRequest",
-        }),
+        Cookie: "csrf_token_company_site=abc; cid=1",
+        "x-csrftoken": "csrf-from-page",
+        Referer: "https://balun.com.ua/ua/p1-x.html",
+        Origin: ORIGIN,
+        "X-Language": "uk",
+        "X-Requested-With": "XMLHttpRequest",
       }),
     );
   });
@@ -64,10 +62,10 @@ describe("postPromUaGraphql", () => {
   it("omits csrf and cookie headers when empty", async () => {
     const post = vi.fn().mockResolvedValue({
       status: 0,
-      data: "",
-      headers: {},
+      body: "",
+      cookieHeader: "",
     });
-    const client = { post } as unknown as AxiosInstance;
+    const client = { get: vi.fn(), post } as unknown as PromUaHttpClient;
 
     const result = await postPromUaGraphql(client, {
       origin: "https://dojdevik.com.ua",
@@ -80,9 +78,29 @@ describe("postPromUaGraphql", () => {
 
     expect(result.status).toBe(0);
     expect(result.cookieHeader).toBe("");
-    const headers = post.mock.calls[0]?.[2]?.headers as Record<string, string>;
+    const headers = post.mock.calls[0]?.[2] as Record<string, string>;
     expect(headers.Cookie).toBeUndefined();
     expect(headers["x-csrftoken"]).toBeUndefined();
     expect(headers.Origin).toBe("https://dojdevik.com.ua");
+  });
+
+  it("keeps previous cookie header when jar returns empty", async () => {
+    const post = vi.fn().mockResolvedValue({
+      status: 200,
+      body: {},
+      cookieHeader: "   ",
+    });
+    const client = { get: vi.fn(), post } as unknown as PromUaHttpClient;
+
+    const result = await postPromUaGraphql(client, {
+      origin: ORIGIN,
+      operationName: "AddProductToCart",
+      query: "mutation X { x }",
+      variables: {},
+      productUrl: "https://balun.com.ua/ua/p1-x.html",
+      cookieHeader: "cid=1",
+    });
+
+    expect(result.cookieHeader).toBe("cid=1");
   });
 });

@@ -13,6 +13,7 @@ vi.mock("../../../../logging/createLogger.js", () => ({
 
 import {
   clearImpitClientCacheForTests,
+  createFreshImpitClient,
   formatImpitFetchError,
   IMPIT_NATIVE_LOAD_ERROR_PREFIX,
   impitGet,
@@ -536,5 +537,47 @@ describe("impitGet", () => {
     await expect(impitGet("https://example.com")).rejects.toThrow(
       `${IMPIT_NATIVE_LOAD_ERROR_PREFIX}: blocked`,
     );
+  });
+});
+
+describe("createFreshImpitClient", () => {
+  beforeEach(() => {
+    setImpitFactoryForTests(null);
+    setImpitModuleLoaderForTests(null);
+  });
+
+  afterEach(() => {
+    setImpitFactoryForTests(null);
+    setImpitModuleLoaderForTests(null);
+  });
+
+  it("creates an uncached client and reads cookies from its jar", async () => {
+    const fetch = vi.fn();
+    setImpitFactoryForTests((options) => {
+      void options.cookieJar.setCookie("cid=fresh; Path=/", "https://balun.com.ua/");
+      expect(options.proxyUrl).toBeUndefined();
+      return makeClient({ fetch });
+    });
+
+    const session = await createFreshImpitClient();
+    expect(session.client.fetch).toBe(fetch);
+    await expect(session.readCookieHeader("https://balun.com.ua/")).resolves.toContain("cid=fresh");
+    await expect(session.readCookieHeader("https://dojdevik.com.ua/")).resolves.toBe("");
+  });
+
+  it("does not reuse the cached impitGet client or jar", async () => {
+    const firstFetch = vi.fn();
+    const secondFetch = vi.fn();
+    const factory = vi
+      .fn()
+      .mockImplementationOnce(() => makeClient({ fetch: firstFetch }))
+      .mockImplementationOnce(() => makeClient({ fetch: secondFetch }));
+    setImpitFactoryForTests(factory);
+
+    const first = await createFreshImpitClient();
+    const second = await createFreshImpitClient();
+    expect(factory).toHaveBeenCalledTimes(2);
+    expect(first.client.fetch).toBe(firstFetch);
+    expect(second.client.fetch).toBe(secondFetch);
   });
 });

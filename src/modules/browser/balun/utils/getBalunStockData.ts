@@ -20,7 +20,7 @@ type BalunHtmlContext = {
 /**
  * Остаток и цена карточки Balun.
  * Stock — GraphQL-кламп корзины (`recalculatedQuantity` при qty >> склада).
- * Price — `data-analytics.clerk.price_original`, иначе unit.selling из корзины.
+ * Price — `data-analytics.clerk.price_original`, иначе `[data-qaid="product_price"]`, иначе unit.selling из корзины.
  * Негативный исход — `{ stock: -1, price: -1 }`.
  */
 export async function getBalunStockData(link: string): Promise<BalunProductInfo> {

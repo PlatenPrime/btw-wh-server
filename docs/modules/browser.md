@@ -39,7 +39,7 @@
 
 ### Общий HTTP-клиент
 
-[`browserRequest.ts`](../../src/modules/browser/utils/browserRequest.ts) — singleton axios с browser-like заголовками и таймаутом 30 с. Большинство конкурентных парсеров (кроме Air stock и сложных потоков вроде Perfect и Balun) вызывают его напрямую.
+[`browserRequest.ts`](../../src/modules/browser/utils/browserRequest.ts) — singleton axios с browser-like заголовками и таймаутом 30 с. Большинство конкурентных парсеров (кроме Air stock, Prom company site Balun/Dojdevik и сложных потоков вроде Perfect) вызывают его напрямую.
 
 ### Air: dual-path (server + client)
 
@@ -59,15 +59,21 @@ Air **group listing** (наполнение SKU) при выключенном i
 
 Платформенный слой [`browser/promua/`](../../src/modules/browser/promua/) — общий для company site на Prom.ua (сейчас balun и dojdevik): GraphQL `/bfg/graphql` (`AddProductToCart` → `CartChangeProductQuantity`), CSRF (`csrf_token_company_site` / meta), productId из URL `/p{digits}`, probe qty `10_000_000_000` (чтобы кламп срабатывал и при миллионных остатках). Origin передаётся параметром в `postPromUaGraphql`.
 
-Общий оркестратор стока — `fetchPromUaCompanySiteStock`: GET HTML → cookies/CSRF → add → change probe → `resolvePromUaUnitPrice` → `normalizeOutcome`. Конкуренты передают hooks: `parseHtmlContext` / `resolveHtmlPrice` / `normalizeOutcome` и свой `origin`.
+Общий оркестратор стока — `fetchPromUaCompanySiteStock`: Impit GET HTML → cookies/CSRF → add → change probe → `resolvePromUaUnitPrice` → `normalizeOutcome`. Конкуренты передают hooks: `parseHtmlContext` / `resolveHtmlPrice` / `normalizeOutcome` и свой `origin`.
+
+HTML и GraphQL Balun/Dojdevik идут через эфемерный Impit-клиент (`createFreshImpitClient`: Chrome TLS, свой cookie jar, прямой egress). `SHARIK_HTTP_PROXY_URL` к этим витринам не применяется — он только для sharik.ua. Клиент не кладётся в общий кэш Air/`impitGet`, чтобы сессии разных scrape не пересекались. One-shot rescale фасовки Dojdevik по-прежнему читает live HTML через axios.
 
 Число остатка на карточке больше не лежит в HTML-аналитике Facebook. Актуальный источник — GraphQL: анонимная сессия с GET карточки (`Set-Cookie`), add, затем change с probe. Prom отвечает union `RequestedQuantityRecalculatedType` и клампит qty до склада (`recalculatedQuantity`, reason `EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK`). Если qty приняли как есть (`RequestedQuantitySet`), точное число склада неизвестно — сентинель `-1`. Товар, который нельзя заказать (`ProductNotOrderableError` / удалён), даёт stock `0` при живой цене.
 
-**Balun:** цена с HTML `data-analytics` (`clerk.price_original`), иначе unit selling из корзины; stock = `recalculatedQuantity` в единицах продажи сайта. Тонкий `getBalunStockData` → runner + `parseBalunHtmlPrice` / `normalizeBalunOutcome`.
+OOS-карточка с `[data-qaid="presence_data"]` «Немає в наявності» / «Нет в наличии» и живой HTML-ценой отдаёт stock `0` без GraphQL. Если presence OOS, а цены в HTML нет, пайплайн всё равно идёт в GraphQL.
+
+**Balun:** цена с HTML `data-analytics` (`clerk.price_original`), иначе `[data-qaid="product_price"]`, иначе unit selling из корзины; stock = `recalculatedQuantity` в единицах продажи сайта. Тонкий `getBalunStockData` → runner + `parseBalunHtmlPrice` / `normalizeBalunOutcome`.
 
 **Dojdevik:** цена упаковки с DOM `[data-qaid="product_price"]`, иначе unit selling; packSize — фасовка продаваемой упаковки: характеристика с «пачці» / «упаковці» / «наборі» в `attribute_name` (значение `attribute_value`, в т.ч. `N шт.`; «коробці» игнорируется), иначе описание «Кількість в упаковці N шт», иначе title («по N штук у пакованні» / «(N шт)»), иначе 1; наружу — цена за штуку (`packagePrice / packSize`, 2 знака) и stock в штуках (`packs × packSize`) через `normalizeDojdevikOutcome`. Обход групп — shared `parsePromUaGroupListingProducts`. Гайд для UI: [frontend: dojdevik](../frontend/dojdevik.md).
 
 CSRF для add: токен из HTML, иначе cookie `csrf_token_company_site` в `x-csrftoken`. Сессия эфемерная, корзину после замера не чистим.
+
+Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 сразу даёт `-1/-1`, без GraphQL.
 
 ### Perfect: остаток без удержания склада
 
@@ -105,7 +111,7 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 На машине/сервере, где реально используется transport `playwright`, нужен установленный Chromium: `npx playwright install chromium`. Обычный boot и тесты без вызова Playwright-пути браузер не поднимают. Пакет `impit` тянет prebuilt native binary под платформу.
 
-Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Perfect, Balun и Dojdevik stock используют `getBrowserAxios` напрямую (cookie jar); Perfect может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`. Cron срезов и контракт `{ stock, price }` / `-1` не меняются.
+Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Balun и Dojdevik stock ходят своим Impit-клиентом напрямую, без `BROWSER_TRANSPORT_BY_KONK` и без `SHARIK_HTTP_PROXY_URL`. Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`. Cron срезов и контракт `{ stock, price }` / `-1` не меняются.
 
 ### Сентинельные значения
 
@@ -134,19 +140,26 @@ Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/
 | `fetchPageHtml`              | `utils/fetchPageHtml.ts`                      | Multi-transport HTML GET                                       |
 | `resolveBrowserTransport`    | `utils/resolveBrowserTransport.ts`            | Выбор http/impit/playwright                                    |
 | `impitGet` / `playwrightGet` | `utils/impitGet.ts`, `utils/playwrightGet.ts` | Транспортные GET                                               |
+| `createFreshImpitClient`     | `utils/impitGet.ts`                           | Эфемерный Impit без кэша и без proxy                           |
 | `admToolsChallenge`          | `utils/adm-tools-challenge/`                  | Detect/solve adm.tools challenge                               |
 | `logBrowserStockResult`      | `utils/logBrowserStockResult.ts`              | Rate-limited stock result log                                  |
 | `browserOriginBlockedError`  | `utils/browserOriginBlockedError.ts`          | CF 520–526 / ORIGIN_BLOCKED                                    |
 
 #### `browser/promua/`
 
-| Утилита                        | Путь                                      | Когда брать                       |
-| ------------------------------ | ----------------------------------------- | --------------------------------- |
-| `extractPromUaProductId`       | `promua/extract-promua-product-id/`       | productId из `/p{digits}`         |
-| `extractPromUaCsrfToken`       | `promua/extract-promua-csrf-token/`       | CSRF из HTML/cookie               |
-| GraphQL queries / post / parse | `promua/cart/`                            | Add/Change cart GraphQL           |
-| `resolvePromUaUnitPrice`       | `promua/resolve-promua-unit-price/`       | HTML-цена vs GraphQL unit selling |
-| `fetchPromUaCompanySiteStock`  | `promua/fetch-promua-company-site-stock/` | Общий stock pipeline company site |
+| Утилита                        | Путь                                      | Когда брать                          |
+| ------------------------------ | ----------------------------------------- | ------------------------------------ |
+| `extractPromUaProductId`       | `promua/extract-promua-product-id/`       | productId из `/p{digits}`            |
+| `extractPromUaCsrfToken`       | `promua/extract-promua-csrf-token/`       | CSRF из HTML/cookie                  |
+| `extractPromUaProductArtikul`  | `promua/extract-promua-product-artikul/`  | код с `[data-qaid="product_code"]`   |
+| `createPromUaImpitClient`      | `promua/http/`                            | Impit GET/POST company site          |
+| GraphQL queries / post / parse | `promua/cart/`                            | Add/Change cart GraphQL              |
+| `parsePromUaHtmlProductPrice`  | `promua/parse-promua-html-product-price/` | цена с `[data-qaid="product_price"]` |
+| `isPromUaHtmlOutOfStock`       | `promua/is-promua-html-out-of-stock/`     | presence «Немає в наявності»         |
+| `readPromUaGraphqlTypename`    | `promua/read-promua-graphql-typename/`    | `__typename` add/change              |
+| `logPromUaStockFailure`        | `promua/log-promua-stock-failure/`        | rate-limited причина `-1/-1`         |
+| `resolvePromUaUnitPrice`       | `promua/resolve-promua-unit-price/`       | HTML-цена vs GraphQL unit selling    |
+| `fetchPromUaCompanySiteStock`  | `promua/fetch-promua-company-site-stock/` | Общий stock pipeline company site    |
 
 #### Group pages
 

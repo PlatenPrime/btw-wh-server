@@ -1,16 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchPromUaCompanySiteStock } from "../fetchPromUaCompanySiteStock.js";
-import { getBrowserAxios } from "../../../utils/browserRequest.js";
+import {
+  createPromUaImpitClient,
+  setPromUaHttpClientFactoryForTests,
+} from "../../http/createPromUaImpitClient.js";
 import {
   ADD_PRODUCT_TO_CART_QUERY,
   CART_CHANGE_PRODUCT_QUANTITY_QUERY,
   PROMUA_CART_PROBE_QUANTITY,
 } from "../../cart/promUaCartGraphqlQueries.js";
+import { resetPromUaStockFailureLogForTests } from "../../log-promua-stock-failure/logPromUaStockFailure.js";
 
-vi.mock("../../../utils/browserRequest.js", () => ({
-  getBrowserAxios: vi.fn(),
-  logBrowserError: vi.fn(),
-}));
+vi.mock("../../http/createPromUaImpitClient.js", async () => {
+  const actual = await vi.importActual<typeof import("../../http/createPromUaImpitClient.js")>(
+    "../../http/createPromUaImpitClient.js",
+  );
+  return {
+    ...actual,
+    createPromUaImpitClient: vi.fn(),
+  };
+});
 
 const ORIGIN = "https://example.com.ua";
 const PRODUCT_URL = "https://example.com.ua/ua/p123-item.html";
@@ -94,11 +103,13 @@ describe("fetchPromUaCompanySiteStock", () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
-    vi.mocked(getBrowserAxios).mockReset();
-    vi.mocked(getBrowserAxios).mockReturnValue({
+    resetPromUaStockFailureLogForTests();
+    setPromUaHttpClientFactoryForTests(null);
+    vi.mocked(createPromUaImpitClient).mockReset();
+    vi.mocked(createPromUaImpitClient).mockResolvedValue({
       get: mockGet,
       post: mockPost,
-    } as unknown as ReturnType<typeof getBrowserAxios>);
+    });
   });
 
   it("returns negative when productId is missing", async () => {
@@ -106,27 +117,40 @@ describe("fetchPromUaCompanySiteStock", () => {
       baseParams({ productUrl: "https://example.com.ua/no-id" }),
     );
     expect(result).toEqual(NEGATIVE);
-    expect(mockGet).not.toHaveBeenCalled();
+    expect(createPromUaImpitClient).not.toHaveBeenCalled();
+  });
+
+  it("returns negative when HTML GET is 4xx", async () => {
+    mockGet.mockResolvedValue({ status: 404, body: "<html>missing</html>", cookieHeader: "" });
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual(NEGATIVE);
+    expect(mockPost).not.toHaveBeenCalled();
   });
 
   it("returns negative when HTML is empty", async () => {
-    mockGet.mockResolvedValue({ data: "   ", headers: {} });
+    mockGet.mockResolvedValue({ status: 200, body: "   ", cookieHeader: "" });
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("treats missing HTML body as empty", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: undefined, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
   });
 
   it("returns stock 0 with HTML price when not orderable", async () => {
-    mockGet.mockResolvedValue({ data: "<html>ok</html>", headers: {} });
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
     mockPost.mockResolvedValue({
       status: 200,
-      data: {
+      body: {
         data: {
           cartAddProduct: {
             __typename: "ProductNotOrderableError",
           },
         },
       },
-      headers: {},
+      cookieHeader: "",
     });
 
     const result = await fetchPromUaCompanySiteStock(baseParams());
@@ -135,18 +159,57 @@ describe("fetchPromUaCompanySiteStock", () => {
     expect(mockPost.mock.calls[0][0]).toContain("AddProductToCart");
   });
 
+  it("continues GraphQL when HTML is OOS but price is missing", async () => {
+    mockGet.mockResolvedValue({
+      status: 200,
+      body: `<html><li data-qaid="presence_data">Немає в наявності</li></html>`,
+      cookieHeader: "",
+    });
+    mockPost.mockResolvedValue({
+      status: 200,
+      body: {
+        data: {
+          cartAddProduct: {
+            __typename: "ProductNotOrderableError",
+          },
+        },
+      },
+      cookieHeader: "",
+    });
+
+    const result = await fetchPromUaCompanySiteStock(
+      baseParams({
+        parseHtmlContext: () => ({ htmlPrice: undefined }),
+      }),
+    );
+    expect(result).toEqual(NEGATIVE);
+    expect(mockPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns stock 0 from HTML presence without GraphQL", async () => {
+    mockGet.mockResolvedValue({
+      status: 200,
+      body: `<html><li data-qaid="presence_data">Немає в наявності</li></html>`,
+      cookieHeader: "",
+    });
+
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual({ stock: 0, price: 1.5 });
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   it("returns recalculated quantity and resolved price on success", async () => {
-    mockGet.mockResolvedValue({ data: "<html>ok</html>", headers: {} });
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
     mockPost
       .mockResolvedValueOnce({
         status: 200,
-        data: ADD_SUCCESS,
-        headers: {},
+        body: ADD_SUCCESS,
+        cookieHeader: "",
       })
       .mockResolvedValueOnce({
         status: 200,
-        data: CHANGE_RECALCULATED,
-        headers: {},
+        body: CHANGE_RECALCULATED,
+        cookieHeader: "",
       });
 
     const result = await fetchPromUaCompanySiteStock(baseParams());
@@ -172,17 +235,17 @@ describe("fetchPromUaCompanySiteStock", () => {
   });
 
   it("falls back to GraphQL price when HTML price is missing", async () => {
-    mockGet.mockResolvedValue({ data: "<html>ok</html>", headers: {} });
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
     mockPost
       .mockResolvedValueOnce({
         status: 200,
-        data: ADD_SUCCESS,
-        headers: {},
+        body: ADD_SUCCESS,
+        cookieHeader: "",
       })
       .mockResolvedValueOnce({
         status: 200,
-        data: CHANGE_RECALCULATED,
-        headers: {},
+        body: CHANGE_RECALCULATED,
+        cookieHeader: "",
       });
 
     const result = await fetchPromUaCompanySiteStock(
@@ -194,14 +257,123 @@ describe("fetchPromUaCompanySiteStock", () => {
   });
 
   it("returns negative on add HTTP error", async () => {
-    mockGet.mockResolvedValue({ data: "<html>ok</html>", headers: {} });
-    mockPost.mockResolvedValue({ status: 500, data: {}, headers: {} });
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost.mockResolvedValue({ status: 500, body: {}, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
   });
 
+  it("returns negative when add is not success", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost.mockResolvedValue({
+      status: 200,
+      body: { data: { cartAddProduct: { __typename: "AuthenticationError" } } },
+      cookieHeader: "",
+    });
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("returns negative on change HTTP error", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
+      .mockResolvedValueOnce({ status: 500, body: {}, cookieHeader: "" });
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("returns negative when change qty is not recalculated", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: { data: { cartChangeProductQuantity: { __typename: "RequestedQuantitySet" } } },
+        cookieHeader: "",
+      });
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("returns negative when OOS GraphQL has no HTML price", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost.mockResolvedValue({
+      status: 200,
+      body: { data: { cartAddProduct: { __typename: "ProductNotOrderableError" } } },
+      cookieHeader: "",
+    });
+    const result = await fetchPromUaCompanySiteStock(
+      baseParams({ parseHtmlContext: () => ({ htmlPrice: undefined }) }),
+    );
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("returns negative when in-stock has no HTML or GraphQL price", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({
+        status: 200,
+        body: {
+          data: {
+            cartAddProduct: {
+              __typename: "CartAddProductSuccess",
+              self: { cartList: { carts: [{ id: CART_ID, items: [] }] } },
+            },
+          },
+        },
+        cookieHeader: "",
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: {
+          data: {
+            cartChangeProductQuantity: {
+              __typename: "RequestedQuantityRecalculatedType",
+              recalculatedReason: "EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK",
+              recalculatedQuantity: 42,
+            },
+          },
+        },
+        cookieHeader: "",
+      });
+    const result = await fetchPromUaCompanySiteStock(
+      baseParams({ parseHtmlContext: () => ({ htmlPrice: undefined }) }),
+    );
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("uses add GraphQL price when change payload has no unit selling", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: {
+          data: {
+            cartChangeProductQuantity: {
+              __typename: "RequestedQuantityRecalculatedType",
+              recalculatedReason: "EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK",
+              recalculatedQuantity: 42,
+            },
+          },
+        },
+        cookieHeader: "",
+      });
+    const result = await fetchPromUaCompanySiteStock(
+      baseParams({ parseHtmlContext: () => ({ htmlPrice: undefined }) }),
+    );
+    expect(result).toEqual({ stock: 42, price: 2 });
+  });
+
   it("returns negative on network error", async () => {
     mockGet.mockRejectedValue(new Error("network"));
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual(NEGATIVE);
+  });
+
+  it("returns negative when thrown value is not an Error", async () => {
+    mockGet.mockRejectedValue("boom");
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
   });

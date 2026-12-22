@@ -27,4 +27,18 @@ describe("parseBalunHtmlPrice", () => {
       parseBalunHtmlPrice(`<div data-analytics='{"clerk":{"price_original":"abc"}}'></div>`),
     ).toBeUndefined();
   });
+
+  it("falls back to product_price when analytics price is missing", () => {
+    expect(
+      parseBalunHtmlPrice(`<span data-qaid="product_price" data-qaprice="6.58">6,58 ₴</span>`),
+    ).toBe(6.58);
+  });
+
+  it("falls back to product_price when analytics price is invalid", () => {
+    expect(
+      parseBalunHtmlPrice(
+        `<div data-analytics='{"clerk":{"price_original":"abc"}}'></div><span data-qaid="product_price" data-qaprice="6.58">6,58 ₴</span>`,
+      ),
+    ).toBe(6.58);
+  });
 });

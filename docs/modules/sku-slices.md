@@ -34,7 +34,7 @@ Slim документ `(konkName, date)` без точек: `rotationMeta`, `sta
 
 - **Sku** — `productId` совпадает с ключами в `SkuSliceMonth`.
 - **Skugr** — cron и client-pending обходят только SKU из групп с `isSliced: true`.
-- **browser** — серверный скрапинг через `getSkuStockDataUtil` (включая Air через impit); HTML-парсер Air также используется в client-ingestion.
+- **browser** — серверный скрапинг через `getSkuStockDataUtil` (Air и Prom company site Balun/Dojdevik через impit); HTML-парсер Air также используется в client-ingestion.
 
 ## Сбор данных
 
