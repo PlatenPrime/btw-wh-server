@@ -1,6 +1,8 @@
 import { delay } from "../../../utils/delay.js";
 import { jitterMs } from "../../../utils/jitterMs.js";
 import { resolveSkuSliceRequestJitterMs } from "../../sku-reporting/constants/skuSliceRequestJitterMs.js";
+import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
+import { delayAfterSkuFetch } from "../../slices/utils/delayAfterSkuFetch.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import { logModuleInfo } from "../../../logging/logModuleError.js";
 
@@ -44,8 +46,8 @@ export type CompensatingSliceJitterOverride = {
 };
 
 /**
- * Последовательная обработка очереди с jitter между итерациями (как при сборе SkuSlice).
- * Пауза перед следующим item резолвится по его konkName (air — 2000–5000 мс),
+ * Последовательная обработка очереди с паузой между итерациями (как при сборе SkuSlice).
+ * После Prom item — adaptive цикл; иначе jitter следующего konkName (air — 2000–5000 мс),
  * если не передан явный jitterOverride (тесты / ручной форс).
  */
 export type CompensatingSliceRefetchLoopOptions = {
@@ -86,6 +88,7 @@ export async function runCompensatingSliceRefetchLoop(
       konkName: work.konkName,
       dataKey: work.dataKey,
     });
+    const startedAt = Date.now();
     const stats = await processItem(work);
     logModuleInfo("slice-compensation", "compensating slice refetch item done", {
       index: i + 1,
@@ -100,9 +103,15 @@ export async function runCompensatingSliceRefetchLoop(
     options.onProgress?.(i + 1, progressTotal, `Item ${i + 1}/${queue.length}`);
     if (i < queue.length - 1) {
       throwIfAborted(options.signal);
-      const next = queue[i + 1]!;
-      const range = options.jitterOverride ?? resolveSkuSliceRequestJitterMs(next.konkName);
-      await delay(jitterMs(range.minMs, range.maxMs));
+      if (options.jitterOverride) {
+        await delay(jitterMs(options.jitterOverride.minMs, options.jitterOverride.maxMs));
+      } else if (isPromUaCompanySiteKonk(work.konkName)) {
+        await delayAfterSkuFetch(work.konkName, startedAt);
+      } else {
+        const next = queue[i + 1]!;
+        const range = resolveSkuSliceRequestJitterMs(next.konkName);
+        await delay(jitterMs(range.minMs, range.maxMs));
+      }
     }
   }
   return { refetched, updated };

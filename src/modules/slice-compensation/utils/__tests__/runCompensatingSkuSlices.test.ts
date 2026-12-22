@@ -52,6 +52,8 @@ import { SkuSliceDayMeta } from "../../../sku-slices/models/SkuSliceDayMeta.js";
 import { loadDayMapForKonk, upsertDayPoint } from "../../../sku-slices/utils/skuSliceMonthStore.js";
 import { getCompensationExcludedCompetitorSet } from "../../../slices/config/excludedCompetitors.js";
 import { runCompensatingSkuSlices } from "../runCompensatingSkuSlices.js";
+import { PromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
+import { afterSkuSliceStockMutation } from "../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 
 describe("runCompensatingSkuSlices", () => {
   const sliceDate = new Date("2025-03-01T00:00:00.000Z");
@@ -201,5 +203,28 @@ describe("runCompensatingSkuSlices", () => {
 
     expect(loadDayMapForKonk).toHaveBeenCalledWith("air", sliceDate);
     expect(loadDayMapForKonk).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborts remaining queue on Prom 429 without writing the limited key", async () => {
+    vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([{ konkName: "balun" }]),
+      }),
+    } as never);
+    mockDayMap({
+      P1: { stock: -1, price: -1 },
+      P2: { stock: -1, price: -1 },
+    });
+    mockSkuFindOne("sid1");
+    vi.mocked(getSkuStockDataUtil)
+      .mockResolvedValueOnce({ stock: 4, price: 8 })
+      .mockRejectedValueOnce(new PromUaRateLimitedError("429"));
+
+    await expect(runCompensatingSkuSlices(sliceDate)).rejects.toBeInstanceOf(
+      PromUaRateLimitedError,
+    );
+    expect(upsertDayPoint).toHaveBeenCalledTimes(1);
+    expect(getSkuStockDataUtil).toHaveBeenCalledTimes(2);
+    expect(afterSkuSliceStockMutation).toHaveBeenCalled();
   });
 });

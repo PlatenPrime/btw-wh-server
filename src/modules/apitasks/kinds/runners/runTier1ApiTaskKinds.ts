@@ -13,6 +13,10 @@ import { patchSkuSliceByDateRangeUtil } from "../../../sku-slices/controllers/pa
 import { patchSkuSliceByDateUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateUtil.js";
 import { postSkuSlicePostCorrectionsSchema } from "../../../sku-slices/controllers/post-sku-slice-post-corrections/schemas/postSkuSlicePostCorrectionsSchema.js";
 import { runCompensatingSlicesForKonk } from "../../../slice-compensation/utils/runCompensatingSlicesForKonk.js";
+import {
+  releaseCompensatingProcessRun,
+  tryAcquireCompensatingProcessRun,
+} from "../../../slice-compensation/utils/compensatingRunStatus.js";
 import { fillSkugrSkusFromBrowserUtil } from "../../../skugrs/utils/fillSkugrSkusFromBrowserUtil.js";
 import { formatSkugrFillEventDescription } from "../../../skugrs/utils/formatSkugrFillEventDescription.js";
 import { toSkugrDto } from "../../../skugrs/utils/toSkugrDto.js";
@@ -191,24 +195,31 @@ export const runSliceCompensationRun: ApiTaskKindRunner = async (params, options
     return failApiTaskRun("Invalid params for slice-compensation.run");
   }
   throwIfAborted(options?.signal);
-  const result = await runCompensatingSlicesForKonk(parsed.data.konkName, {
-    onProgress: options?.onProgress,
-    signal: options?.signal,
-  });
-  if (options?.userId) {
-    await createEventUtil({
-      userId: options.userId,
-      department: "slice-compensation",
-      type: "other",
-      description:
-        "Запущено позачерговий компенсуючий забір слайсів для конкурента " + result.konkName,
-    });
+  if (!tryAcquireCompensatingProcessRun()) {
+    return failApiTaskRun("Compensating slice already running");
   }
-  return okApiTaskRun({
-    konkName: result.konkName,
-    sliceDate: result.sliceDate.toISOString().slice(0, 10),
-    sku: result.sku,
-  });
+  try {
+    const result = await runCompensatingSlicesForKonk(parsed.data.konkName, {
+      onProgress: options?.onProgress,
+      signal: options?.signal,
+    });
+    if (options?.userId) {
+      await createEventUtil({
+        userId: options.userId,
+        department: "slice-compensation",
+        type: "other",
+        description:
+          "Запущено позачерговий компенсуючий забір слайсів для конкурента " + result.konkName,
+      });
+    }
+    return okApiTaskRun({
+      konkName: result.konkName,
+      sliceDate: result.sliceDate.toISOString().slice(0, 10),
+      sku: result.sku,
+    });
+  } finally {
+    releaseCompensatingProcessRun();
+  }
 };
 
 export const runSkugrsFillSkus: ApiTaskKindRunner = async (params, options) => {

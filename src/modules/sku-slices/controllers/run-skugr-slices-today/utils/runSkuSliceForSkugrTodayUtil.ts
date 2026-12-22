@@ -6,11 +6,11 @@ import { Sku } from "../../../../skus/models/Sku.js";
 import { Skugr } from "../../../../skugrs/models/Skugr.js";
 import { isInvalidSliceStockResult } from "../../../../slices/utils/isInvalidSliceStockResult.js";
 import { isOriginBlockedError } from "../../../../browser/utils/browserOriginBlockedError.js";
+import { isPromUaRateLimitedError } from "../../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 import { createLogger } from "../../../../../logging/createLogger.js";
 import { delay } from "../../../../../utils/delay.js";
-import { jitterMs } from "../../../../../utils/jitterMs.js";
 import { toSliceDate } from "../../../../../utils/sliceDate.js";
-import { resolveSkuSliceRequestJitterMs } from "../../../../sku-reporting/constants/skuSliceRequestJitterMs.js";
+import { delayAfterSkuFetch } from "../../../../slices/utils/delayAfterSkuFetch.js";
 import type { RunSkugrSlicesTodayInput } from "../schemas/runSkugrSlicesTodaySchema.js";
 import { afterSkuSliceStockMutation } from "../../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 import { ensureSkuSliceDayMeta } from "../../../utils/skuSliceDayMetaStore.js";
@@ -49,7 +49,11 @@ async function fetchSkuStockWithRetry(konkName: string, productKey: string, skuI
       return await getSkuStockDataUtil(skuId);
     } catch (err) {
       const e = err as Error & { code?: string };
-      if (e.code === UNSUPPORTED_KONK_CODE || isOriginBlockedError(err)) {
+      if (
+        e.code === UNSUPPORTED_KONK_CODE ||
+        isOriginBlockedError(err) ||
+        isPromUaRateLimitedError(err)
+      ) {
         throw e;
       }
       lastError = err;
@@ -110,6 +114,7 @@ export async function runSkuSliceForSkugrTodayUtil(
     const productKey = sku.productId!.trim();
     const skuId = sku._id.toString();
 
+    const startedAt = Date.now();
     try {
       const result = await fetchSkuStockWithRetry(konkName, productKey, skuId);
       if (result == null) {
@@ -136,9 +141,18 @@ export async function runSkuSliceForSkugrTodayUtil(
       }
     } catch (err) {
       const e = err as Error & { code?: string };
-      if (e.code === UNSUPPORTED_KONK_CODE || isOriginBlockedError(err)) {
+      if (
+        e.code === UNSUPPORTED_KONK_CODE ||
+        isOriginBlockedError(err) ||
+        isPromUaRateLimitedError(err)
+      ) {
         const remaining = withPid.length - i;
         counters.errors += remaining;
+        const abortMessage = isPromUaRateLimitedError(err)
+          ? "prom.ua rate limited, skugr slice aborted"
+          : isOriginBlockedError(err)
+            ? "origin blocked, skugr slice aborted"
+            : "unsupported konk for stock fetch, skugr slice aborted";
         log.error(
           {
             productKey,
@@ -146,9 +160,7 @@ export async function runSkuSliceForSkugrTodayUtil(
             err: e.message,
             remaining,
           },
-          isOriginBlockedError(err)
-            ? "origin blocked, skugr slice aborted"
-            : "unsupported konk for stock fetch, skugr slice aborted",
+          abortMessage,
         );
         break;
       }
@@ -161,8 +173,7 @@ export async function runSkuSliceForSkugrTodayUtil(
 
     if (i < withPid.length - 1) {
       throwIfAborted(options?.signal);
-      const { minMs, maxMs } = resolveSkuSliceRequestJitterMs(konkName);
-      await delay(jitterMs(minMs, maxMs));
+      await delayAfterSkuFetch(konkName, startedAt);
     }
   }
 

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { getBalunStockSchema } from "../utils/getBalunStockSchema.js";
 import { getBalunStockData } from "../utils/getBalunStockData.js";
 import { logBrowserError } from "../../utils/browserRequest.js";
+import { isPromUaRateLimitedError } from "../../promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 /**
  * @desc    Получить остатки и цену товара с сайта Balun по ссылке на страницу товара
@@ -32,6 +33,12 @@ export const getBalunStockController = async (req: Request, res: Response): Prom
       data,
     });
   } catch (error) {
+    if (isPromUaRateLimitedError(error)) {
+      res.status(429).json({
+        message: "Prom.ua rate limited",
+      });
+      return;
+    }
     logBrowserError("Error fetching Balun stock by link:", error);
     if (!res.headersSent) {
       res.status(500).json({

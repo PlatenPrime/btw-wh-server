@@ -33,6 +33,7 @@ import { sendCronAnalyticsReport } from "../../../../cron/analytics-notification
 import { delay } from "../../../../utils/delay.js";
 import { isServerSkugrFillDisabled } from "../../config/isServerSkugrFillDisabled.js";
 import { BrowserOriginBlockedError } from "../../../browser/utils/browserOriginBlockedError.js";
+import { PromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 describe("startFillSkugrSkusCron", () => {
   let cronCallback: (() => Promise<void>) | null = null;
@@ -172,5 +173,33 @@ describe("startFillSkugrSkusCron", () => {
     expect(fillSkugrSkusFromBrowserUtil).toHaveBeenCalledTimes(1);
     expect(fillSkugrSkusFromBrowserUtil).toHaveBeenCalledWith("g3");
     expect(sendCronAnalyticsReport).toHaveBeenCalledWith("skugr report");
+  });
+
+  it("skips remaining Prom groups after 429 and still fills others", async () => {
+    const groups = [
+      { _id: { toString: () => "g1" }, konkName: "balun" },
+      { _id: { toString: () => "g2" }, konkName: "dojdevik" },
+      { _id: { toString: () => "g3" }, konkName: "perfect" },
+    ];
+    const exec = vi.fn().mockResolvedValue(groups);
+    const lean = vi.fn().mockReturnValue({ exec });
+    const select = vi.fn().mockReturnValue({ lean });
+    vi.mocked(Skugr.find).mockReturnValue({ select } as never);
+
+    vi.mocked(fillSkugrSkusFromBrowserUtil)
+      .mockRejectedValueOnce(new PromUaRateLimitedError("429"))
+      .mockResolvedValueOnce({
+        skugr: {} as never,
+        stats: { created: 2 } as never,
+      });
+
+    startFillSkugrSkusCron();
+    if (cronCallback) {
+      await cronCallback();
+    }
+
+    expect(fillSkugrSkusFromBrowserUtil).toHaveBeenCalledTimes(2);
+    expect(fillSkugrSkusFromBrowserUtil).toHaveBeenNthCalledWith(1, "g1");
+    expect(fillSkugrSkusFromBrowserUtil).toHaveBeenNthCalledWith(2, "g3");
   });
 });

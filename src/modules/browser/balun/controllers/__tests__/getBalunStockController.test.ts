@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getBalunStockController } from "../getBalunStockController.js";
 import { getBalunStockData } from "../../utils/getBalunStockData.js";
+import { PromUaRateLimitedError } from "../../../promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 vi.mock("../../utils/getBalunStockData.js");
 
@@ -59,6 +60,19 @@ describe("getBalunStockController", () => {
     expect(responseStatus.code).toBe(200);
     expect(responseJson.message).toBe("Balun stock retrieved successfully");
     expect(responseJson.data).toEqual(mockData);
+  });
+
+  it("429 when Prom rate limited", async () => {
+    vi.mocked(getBalunStockData).mockRejectedValue(new PromUaRateLimitedError("429"));
+
+    const req = {
+      query: { link: "https://balun.example/product/4" },
+    } as unknown as Request;
+
+    await getBalunStockController(req, res);
+
+    expect(responseStatus.code).toBe(429);
+    expect(responseJson.message).toBe("Prom.ua rate limited");
   });
 
   it("500 when service throws", async () => {

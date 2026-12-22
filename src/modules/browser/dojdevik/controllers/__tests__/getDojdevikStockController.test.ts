@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDojdevikStockController } from "../getDojdevikStockController.js";
 import { getDojdevikStockData } from "../../utils/getDojdevikStockData.js";
+import { PromUaRateLimitedError } from "../../../promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 vi.mock("../../utils/getDojdevikStockData.js");
 
@@ -59,6 +60,19 @@ describe("getDojdevikStockController", () => {
     expect(responseStatus.code).toBe(200);
     expect(responseJson.message).toBe("Dojdevik stock retrieved successfully");
     expect(responseJson.data).toEqual(mockData);
+  });
+
+  it("429 when Prom rate limited", async () => {
+    vi.mocked(getDojdevikStockData).mockRejectedValue(new PromUaRateLimitedError("429"));
+
+    const req = {
+      query: { link: "https://dojdevik.example/product/4" },
+    } as unknown as Request;
+
+    await getDojdevikStockController(req, res);
+
+    expect(responseStatus.code).toBe(429);
+    expect(responseJson.message).toBe("Prom.ua rate limited");
   });
 
   it("500 when service throws", async () => {

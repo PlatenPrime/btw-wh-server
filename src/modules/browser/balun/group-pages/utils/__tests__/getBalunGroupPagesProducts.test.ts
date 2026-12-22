@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getBalunGroupPagesProducts } from "../getBalunGroupPagesProducts.js";
-import { browserGet } from "../../../../utils/browserRequest.js";
+import { fetchPromUaListingHtml } from "../../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
 
-vi.mock("../../../../utils/browserRequest.js");
+vi.mock("../../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js", () => ({
+  fetchPromUaListingHtml: vi.fn(),
+}));
+vi.mock("../../../../utils/sleep.js", () => ({
+  sleep: vi.fn(() => Promise.resolve()),
+}));
 
 const GROUP_URL = "https://balun.example.test/ua/g123-pastel";
 const PAGE2_URL = "https://balun.example.test/ua/g123-pastel/page_2";
@@ -25,7 +30,7 @@ function pageHtml(opts: {
 
 describe("getBalunGroupPagesProducts", () => {
   beforeEach(() => {
-    vi.mocked(browserGet).mockReset();
+    vi.mocked(fetchPromUaListingHtml).mockReset();
   });
 
   it("parses products across two pages", async () => {
@@ -43,7 +48,7 @@ describe("getBalunGroupPagesProducts", () => {
       imageUrl: "https://images.prom.ua/b.jpg",
     });
 
-    vi.mocked(browserGet).mockImplementation(async (url: string) => {
+    vi.mocked(fetchPromUaListingHtml).mockImplementation(async (url: string) => {
       if (url === GROUP_URL) return html1;
       if (url === PAGE2_URL) return html2;
       throw new Error(`Unexpected url: ${url}`);
@@ -73,15 +78,15 @@ describe("getBalunGroupPagesProducts", () => {
       nextHref: loopNext,
     });
 
-    vi.mocked(browserGet).mockImplementation(async () => htmlLoop);
+    vi.mocked(fetchPromUaListingHtml).mockImplementation(async () => htmlLoop);
 
     const result = await getBalunGroupPagesProducts({
       groupUrl: GROUP_URL,
       maxPages: 10,
     });
 
-    expect(vi.mocked(browserGet)).toHaveBeenCalledTimes(2);
-    const calls = vi.mocked(browserGet).mock.calls.map((c) => c[0]);
+    expect(vi.mocked(fetchPromUaListingHtml)).toHaveBeenCalledTimes(2);
+    const calls = vi.mocked(fetchPromUaListingHtml).mock.calls.map((c) => c[0]);
     expect(calls).toContain(GROUP_URL);
     expect(calls).toContain(loopNext);
     expect(result.some((p) => p.productId === "928707587")).toBe(false);
@@ -109,7 +114,7 @@ describe("getBalunGroupPagesProducts", () => {
       imageUrl: "https://images.prom.ua/b.jpg",
     });
 
-    vi.mocked(browserGet).mockImplementation(async (url: string) => {
+    vi.mocked(fetchPromUaListingHtml).mockImplementation(async (url: string) => {
       if (url === groupWithQuery) return html1;
       if (url === page2WithQuery) return html2;
       throw new Error(`Unexpected url: ${url}`);
@@ -121,7 +126,7 @@ describe("getBalunGroupPagesProducts", () => {
     });
 
     expect(result).toHaveLength(2);
-    const calls = vi.mocked(browserGet).mock.calls.map((c) => c[0]);
+    const calls = vi.mocked(fetchPromUaListingHtml).mock.calls.map((c) => c[0]);
     expect(calls[0]).toBe(groupWithQuery);
     expect(calls[1]).toBe(page2WithQuery);
   });
@@ -139,7 +144,7 @@ describe("getBalunGroupPagesProducts", () => {
 </li>
 </body></html>`;
 
-    vi.mocked(browserGet).mockImplementation(async () => html);
+    vi.mocked(fetchPromUaListingHtml).mockImplementation(async () => html);
 
     const result = await getBalunGroupPagesProducts({
       groupUrl: GROUP_URL,

@@ -10,6 +10,7 @@ import {
   PROMUA_CART_PROBE_QUANTITY,
 } from "../../cart/promUaCartGraphqlQueries.js";
 import { resetPromUaStockFailureLogForTests } from "../../log-promua-stock-failure/logPromUaStockFailure.js";
+import { PromUaRateLimitedError } from "../../promua-rate-limited-error/promUaRateLimitedError.js";
 
 vi.mock("../../http/createPromUaImpitClient.js", async () => {
   const actual = await vi.importActual<typeof import("../../http/createPromUaImpitClient.js")>(
@@ -125,6 +126,21 @@ describe("fetchPromUaCompanySiteStock", () => {
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("throws PromUaRateLimitedError when HTML GET is 429", async () => {
+    mockGet.mockResolvedValue({ status: 429, body: "<html>slow</html>", cookieHeader: "" });
+    await expect(fetchPromUaCompanySiteStock(baseParams())).rejects.toBeInstanceOf(
+      PromUaRateLimitedError,
+    );
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("rethrows PromUaRateLimitedError from the HTTP client", async () => {
+    mockGet.mockRejectedValue(new PromUaRateLimitedError("limited"));
+    await expect(fetchPromUaCompanySiteStock(baseParams())).rejects.toBeInstanceOf(
+      PromUaRateLimitedError,
+    );
   });
 
   it("returns negative when HTML is empty", async () => {
@@ -263,6 +279,14 @@ describe("fetchPromUaCompanySiteStock", () => {
     expect(result).toEqual(NEGATIVE);
   });
 
+  it("throws when add GraphQL is 429", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost.mockResolvedValue({ status: 429, body: {}, cookieHeader: "" });
+    await expect(fetchPromUaCompanySiteStock(baseParams())).rejects.toBeInstanceOf(
+      PromUaRateLimitedError,
+    );
+  });
+
   it("returns negative when add is not success", async () => {
     mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
     mockPost.mockResolvedValue({
@@ -281,6 +305,16 @@ describe("fetchPromUaCompanySiteStock", () => {
       .mockResolvedValueOnce({ status: 500, body: {}, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
+  });
+
+  it("throws when change GraphQL is 429", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
+      .mockResolvedValueOnce({ status: 429, body: {}, cookieHeader: "" });
+    await expect(fetchPromUaCompanySiteStock(baseParams())).rejects.toBeInstanceOf(
+      PromUaRateLimitedError,
+    );
   });
 
   it("returns negative when change qty is not recalculated", async () => {

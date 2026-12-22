@@ -145,6 +145,40 @@ describe("startSkuSlicesCron", () => {
     }
   });
 
+  it("runs balun then dojdevik sequentially while other konks stay parallel", async () => {
+    vi.mocked(Sku.distinct).mockResolvedValue(["balun", "air", "dojdevik"] as never);
+    let balunFinished = false;
+    let dojdevikStartedBeforeBalunFinished = false;
+    let releaseBalun!: () => void;
+    const balunGate = new Promise<void>((resolve) => {
+      releaseBalun = resolve;
+    });
+
+    vi.mocked(runSkuSliceForKonkUtil).mockImplementation(async (konkName: string) => {
+      if (konkName === "balun") {
+        await balunGate;
+        balunFinished = true;
+      }
+      if (konkName === "dojdevik" && !balunFinished) {
+        dojdevikStartedBeforeBalunFinished = true;
+      }
+      return { saved: true, count: 1, total: 1, invalid: 0, errors: 0 };
+    });
+
+    startSkuSlicesCron();
+    const tick = cronCallback?.();
+    await vi.waitFor(() => {
+      expect(runSkuSliceForKonkUtil).toHaveBeenCalledWith("air", expect.any(Date));
+      expect(runSkuSliceForKonkUtil).toHaveBeenCalledWith("balun", expect.any(Date));
+    });
+    expect(runSkuSliceForKonkUtil).not.toHaveBeenCalledWith("dojdevik", expect.any(Date));
+    releaseBalun();
+    await tick;
+
+    expect(dojdevikStartedBeforeBalunFinished).toBe(false);
+    expect(runSkuSliceForKonkUtil).toHaveBeenCalledWith("dojdevik", expect.any(Date));
+  });
+
   it("forwards pack-flip errors to analytics via hooks", async () => {
     vi.useFakeTimers({ now: new Date("2026-04-02T17:00:00.000Z") });
     try {

@@ -3,9 +3,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDojdevikGroupPagesProducts } from "../getDojdevikGroupPagesProducts.js";
-import { browserGet } from "../../../../utils/browserRequest.js";
+import { fetchPromUaListingHtml } from "../../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
 
-vi.mock("../../../../utils/browserRequest.js");
+vi.mock("../../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js", () => ({
+  fetchPromUaListingHtml: vi.fn(),
+}));
+vi.mock("../../../../utils/sleep.js", () => ({
+  sleep: vi.fn(() => Promise.resolve()),
+}));
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "../../../skugr-pages");
 
@@ -14,14 +19,14 @@ const PAGE2_URL = `${GROUP_URL}/page_2`;
 
 describe("getDojdevikGroupPagesProducts", () => {
   beforeEach(() => {
-    vi.mocked(browserGet).mockReset();
+    vi.mocked(fetchPromUaListingHtml).mockReset();
   });
 
   it("parses products from fixture pages with rel=next pagination", async () => {
     const html1 = readFileSync(join(fixturesDir, "skugr-page-1.txt"), "utf8");
     const html2 = readFileSync(join(fixturesDir, "skugr-page-2.txt"), "utf8");
 
-    vi.mocked(browserGet).mockImplementation(async (url: string) => {
+    vi.mocked(fetchPromUaListingHtml).mockImplementation(async (url: string) => {
       if (url === GROUP_URL) return html1;
       if (url === PAGE2_URL || url.startsWith(`${PAGE2_URL}?`)) return html2;
       throw new Error(`Unexpected url: ${url}`);
@@ -37,13 +42,13 @@ describe("getDojdevikGroupPagesProducts", () => {
     expect(result.some((p) => p.url.includes("dojdevik.com.ua") || p.url.startsWith("http"))).toBe(
       true,
     );
-    expect(vi.mocked(browserGet)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(fetchPromUaListingHtml)).toHaveBeenCalledTimes(2);
   });
 
   it("includes OOS products from last page via product-block", async () => {
     const htmlLast = readFileSync(join(fixturesDir, "skugr-page-last.txt"), "utf8");
 
-    vi.mocked(browserGet).mockResolvedValue(htmlLast);
+    vi.mocked(fetchPromUaListingHtml).mockResolvedValue(htmlLast);
 
     const result = await getDojdevikGroupPagesProducts({
       groupUrl: GROUP_URL,

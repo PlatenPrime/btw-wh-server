@@ -14,6 +14,8 @@ import { extractPromUaProductId } from "../extract-promua-product-id/extractProm
 import { createPromUaImpitClient, type PromUaHttpClient } from "../http/createPromUaImpitClient.js";
 import { isPromUaHtmlOutOfStock } from "../is-promua-html-out-of-stock/isPromUaHtmlOutOfStock.js";
 import { logPromUaStockFailure } from "../log-promua-stock-failure/logPromUaStockFailure.js";
+import { isPromUaRateLimitedError } from "../promua-rate-limited-error/promUaRateLimitedError.js";
+import { throwIfPromUaHttpRateLimited } from "../promua-request-gate/promUaRequestGate.js";
 import { readPromUaGraphqlTypename } from "../read-promua-graphql-typename/readPromUaGraphqlTypename.js";
 import { resolvePromUaUnitPrice } from "../resolve-promua-unit-price/resolvePromUaUnitPrice.js";
 
@@ -81,6 +83,7 @@ async function probePromUaCartQuantity(input: {
     csrfToken: input.csrfToken,
   });
 
+  throwIfPromUaHttpRateLimited(addResp.status, input.productUrl);
   if (addResp.status >= 400) {
     return { ok: false, reason: "add_http_error", httpStatus: addResp.status };
   }
@@ -115,6 +118,7 @@ async function probePromUaCartQuantity(input: {
     csrfToken: input.csrfToken,
   });
 
+  throwIfPromUaHttpRateLimited(changeResp.status, input.productUrl);
   if (changeResp.status >= 400) {
     return { ok: false, reason: "change_http_error", httpStatus: changeResp.status };
   }
@@ -161,6 +165,7 @@ export async function fetchPromUaCompanySiteStock<TContext, TOutcome>(
     const client = await createPromUaImpitClient();
     const htmlResponse = await client.get(productUrl);
     const html = String(htmlResponse.body ?? "");
+    throwIfPromUaHttpRateLimited(htmlResponse.status, productUrl);
     if (htmlResponse.status >= 400) {
       return failNegative(
         negativeOutcome,
@@ -226,6 +231,10 @@ export async function fetchPromUaCompanySiteStock<TContext, TOutcome>(
       ctx,
     });
   } catch (error) {
+    if (isPromUaRateLimitedError(error)) {
+      logBrowserError(`Prom.ua rate limited fetching ${logLabel} product page:`, error);
+      throw error;
+    }
     logBrowserError(`Error fetching data from ${logLabel} product page:`, error);
     return failNegative(negativeOutcome, { logLabel, productUrl }, "exception", {
       details: error instanceof Error ? error.message : String(error),

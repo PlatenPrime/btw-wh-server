@@ -61,7 +61,7 @@ Air **group listing** (наполнение SKU) при выключенном i
 
 Общий оркестратор стока — `fetchPromUaCompanySiteStock`: Impit GET HTML → cookies/CSRF → add → change probe → `resolvePromUaUnitPrice` → `normalizeOutcome`. Конкуренты передают hooks: `parseHtmlContext` / `resolveHtmlPrice` / `normalizeOutcome` и свой `origin`.
 
-HTML и GraphQL Balun/Dojdevik идут через эфемерный Impit-клиент (`createFreshImpitClient`: Chrome TLS, свой cookie jar, прямой egress). `SHARIK_HTTP_PROXY_URL` к этим витринам не применяется — он только для sharik.ua. Клиент не кладётся в общий кэш Air/`impitGet`, чтобы сессии разных scrape не пересекались. One-shot rescale фасовки Dojdevik по-прежнему читает live HTML через axios.
+HTML, GraphQL и listing Balun/Dojdevik идут через эфемерный Impit-клиент (`createFreshImpitClient`: Chrome TLS, свой cookie jar, прямой egress с Railway / хоста). `SHARIK_HTTP_PROXY_URL` к этим витринам не применяется. Клиент не кладётся в общий кэш Air/`impitGet`, чтобы сессии разных scrape не пересекались. Один process-wide mutex не даёт двум Prom-запросам уйти параллельно. Целевой темп карточек — около 900 SKU/час на konk (коридор 800–1000): после scrape пауза добирает цикл ~4 с плюс jitter 0–200 мс. HTTP 429 — типизированная ошибка, не сентинель `-1/-1`; live API отвечает 429. One-shot rescale фасовки Dojdevik по-прежнему читает live HTML через axios.
 
 Число остатка на карточке больше не лежит в HTML-аналитике Facebook. Актуальный источник — GraphQL: анонимная сессия с GET карточки (`Set-Cookie`), add, затем change с probe. Prom отвечает union `RequestedQuantityRecalculatedType` и клампит qty до склада (`recalculatedQuantity`, reason `EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK`). Если qty приняли как есть (`RequestedQuantitySet`), точное число склада неизвестно — сентинель `-1`. Товар, который нельзя заказать (`ProductNotOrderableError` / удалён), даёт stock `0` при живой цене.
 
@@ -73,7 +73,7 @@ OOS-карточка с `[data-qaid="presence_data"]` «Немає в наявн
 
 CSRF для add: токен из HTML, иначе cookie `csrf_token_company_site` в `x-csrftoken`. Сессия эфемерная, корзину после замера не чистим.
 
-Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 сразу даёт `-1/-1`, без GraphQL.
+Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 (кроме 429) сразу даёт `-1/-1`, без GraphQL. HTTP 429 на HTML или GraphQL пробрасывается и обрывает slice / compensation / оставшийся Prom fill.
 
 ### Perfect: остаток без удержания склада
 
@@ -111,11 +111,11 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 На машине/сервере, где реально используется transport `playwright`, нужен установленный Chromium: `npx playwright install chromium`. Обычный boot и тесты без вызова Playwright-пути браузер не поднимают. Пакет `impit` тянет prebuilt native binary под платформу.
 
-Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Balun и Dojdevik stock ходят своим Impit-клиентом напрямую, без `BROWSER_TRANSPORT_BY_KONK` и без `SHARIK_HTTP_PROXY_URL`. Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`. Cron срезов и контракт `{ stock, price }` / `-1` не меняются.
+Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Balun и Dojdevik stock и listing ходят своим Impit-клиентом напрямую, без `BROWSER_TRANSPORT_BY_KONK` и без `SHARIK_HTTP_PROXY_URL`. Все Prom HTTP этого process сериализуются общим gate: один запрос за раз, пауза ≥300 мс, после HTTP 429 — cooldown. Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`.
 
 ### Сентинельные значения
 
-При недоступности данных парсеры возвращают `stock: -1`, `price: -1`. Это общий контракт срезов (см. модуль [`slices`](slices.md)): `-1` означает «данных нет». Компенсирующий cron пытается перезапросить такие позиции у конкурентов, не исключённых из compensation (Air — нет; хвост через client-ingest). Cloudflare `ORIGIN_BLOCKED` при сборе среза не превращается в массовые `-1` по хвосту — цикл обрывается.
+При недоступности данных парсеры возвращают `stock: -1`, `price: -1`. Это общий контракт срезов (см. модуль [`slices`](slices.md)): `-1` означает «данных нет». Компенсирующий cron пытается перезапросить такие позиции у конкурентов, не исключённых из compensation (Air — нет; хвост через client-ingest). Cloudflare `ORIGIN_BLOCKED` и Prom HTTP 429 при сборе среза не превращаются в массовые `-1` по хвосту — цикл обрывается.
 
 ### Shared utils (каталог)
 
@@ -153,6 +153,11 @@ Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/
 | `extractPromUaCsrfToken`       | `promua/extract-promua-csrf-token/`       | CSRF из HTML/cookie                  |
 | `extractPromUaProductArtikul`  | `promua/extract-promua-product-artikul/`  | код с `[data-qaid="product_code"]`   |
 | `createPromUaImpitClient`      | `promua/http/`                            | Impit GET/POST company site          |
+| `wrapPromUaHttpClient`         | `promua/wrap-promua-http-client/`         | serial gate + 429                    |
+| `promUaRequestGate`            | `promua/promua-request-gate/`             | mutex, gap 300 мс, cooldown          |
+| `PromUaRateLimitedError`       | `promua/promua-rate-limited-error/`       | HTTP 429                             |
+| `pacePromUaSku`                | `promua/promua-sku-pace/`                 | цикл ~900 SKU/час                    |
+| `fetchPromUaListingHtml`       | `promua/fetch-promua-listing-html/`       | listing HTML через тот же Impit/gate |
 | GraphQL queries / post / parse | `promua/cart/`                            | Add/Change cart GraphQL              |
 | `parsePromUaHtmlProductPrice`  | `promua/parse-promua-html-product-price/` | цена с `[data-qaid="product_price"]` |
 | `isPromUaHtmlOutOfStock`       | `promua/is-promua-html-out-of-stock/`     | presence «Немає в наявності»         |

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { isOriginBlockedError } from "../../../browser/utils/browserOriginBlockedError.js";
+import { isPromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 import { logModuleError } from "../../../../logging/logModuleError.js";
 import { getSkuStockDataUtil, UNSUPPORTED_KONK_CODE } from "../../utils/getSkuStockDataUtil.js";
 import { getSkuByIdSchema } from "../get-sku-by-id/schemas/getSkuByIdSchema.js";
@@ -34,6 +35,12 @@ export const getSkuStockDataController = async (req: Request, res: Response): Pr
       if (isOriginBlockedError(error)) {
         res.status(404).json({
           message: "Товар не найден или данные недоступны",
+        });
+        return;
+      }
+      if (isPromUaRateLimitedError(error)) {
+        res.status(429).json({
+          message: "Prom.ua rate limited",
         });
         return;
       }

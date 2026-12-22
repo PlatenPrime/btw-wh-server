@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { getDojdevikStockSchema } from "../utils/getDojdevikStockSchema.js";
 import { getDojdevikStockData } from "../utils/getDojdevikStockData.js";
 import { logBrowserError } from "../../utils/browserRequest.js";
+import { isPromUaRateLimitedError } from "../../promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 /**
  * @desc    Получить остатки и цену товара с сайта dojdevik по ссылке на страницу товара
@@ -32,6 +33,12 @@ export const getDojdevikStockController = async (req: Request, res: Response): P
       data,
     });
   } catch (error) {
+    if (isPromUaRateLimitedError(error)) {
+      res.status(429).json({
+        message: "Prom.ua rate limited",
+      });
+      return;
+    }
     logBrowserError("Error fetching Dojdevik stock by link:", error);
     if (!res.headersSent) {
       res.status(500).json({

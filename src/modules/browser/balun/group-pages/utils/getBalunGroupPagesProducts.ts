@@ -7,6 +7,7 @@ import {
 } from "../../../group-pages/utils/crawlHtmlGroupListingPages.js";
 import { getGroupPagesThrottleDelayMs } from "../../../group-pages/config/groupPagesThrottle.js";
 import { parsePromUaGroupListingProducts } from "../../../group-pages/utils/parsePromUaGroupListingProducts.js";
+import { fetchPromUaListingHtml } from "../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
 import {
   getBalunGroupPagesProductsSchema,
   type GetBalunGroupPagesProductsInput,
@@ -48,5 +49,6 @@ export async function getBalunGroupPagesProducts(
       return mergeSearchParamsFromSource(next, groupUrl);
     },
     delayBeforeNextMs: getGroupPagesThrottleDelayMs,
+    getHtml: fetchPromUaListingHtml,
   });
 }

@@ -60,6 +60,7 @@ import {
   BrowserOriginBlockedError,
   ORIGIN_BLOCKED_CODE,
 } from "../../../browser/utils/browserOriginBlockedError.js";
+import { PromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 import { loadDayPointsForProductIds, upsertDayPoint } from "../skuSliceMonthStore.js";
 import { ensureSkuSliceDayMeta, upsertSkuSliceDayMeta } from "../skuSliceDayMetaStore.js";
 
@@ -605,5 +606,72 @@ describe("runSkuSliceForKonkUtil", () => {
 
     expect(resetImpitClientCache).not.toHaveBeenCalled();
     expect(loadDayPointsForProductIds).not.toHaveBeenCalled();
+  });
+
+  it("balun: aborts remaining SKUs on Prom 429 without writing the limited key", async () => {
+    vi.mocked(Sku.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          { _id: { toString: () => "id1" }, productId: "balun-1" },
+          { _id: { toString: () => "id2" }, productId: "balun-2" },
+          { _id: { toString: () => "id3" }, productId: "balun-3" },
+        ]),
+      }),
+    } as any);
+    vi.mocked(getSkuStockDataUtil).mockReset();
+    vi.mocked(getSkuStockDataUtil)
+      .mockResolvedValueOnce({ stock: 10, price: 1 })
+      .mockRejectedValueOnce(new PromUaRateLimitedError("429"));
+
+    const result = await runSkuSliceForKonkUtil("balun", new Date("2025-03-01T12:00:00.000Z"));
+
+    expect(result).toEqual({
+      saved: true,
+      count: 1,
+      total: 3,
+      invalid: 0,
+      errors: 2,
+      abortReason: "rate_limited",
+    });
+    expect(getSkuStockDataUtil).toHaveBeenCalledTimes(2);
+    expect(upsertDayPoint).toHaveBeenCalledTimes(1);
+    expect(upsertDayPoint).toHaveBeenCalledWith("balun", "balun-1", sliceDate, {
+      stock: 10,
+      price: 1,
+    });
+  });
+
+  it("balun: does not retry Prom 429", async () => {
+    vi.mocked(Sku.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([{ _id: { toString: () => "id1" }, productId: "balun-1" }]),
+      }),
+    } as any);
+    vi.mocked(getSkuStockDataUtil).mockReset();
+    vi.mocked(getSkuStockDataUtil).mockRejectedValue(new PromUaRateLimitedError("429"));
+
+    const result = await runSkuSliceForKonkUtil("balun", new Date("2025-03-01T12:00:00.000Z"));
+
+    expect(result.abortReason).toBe("rate_limited");
+    expect(getSkuStockDataUtil).toHaveBeenCalledTimes(1);
+  });
+
+  it("balun: paces between SKUs instead of default jitter", async () => {
+    vi.mocked(Sku.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          { _id: { toString: () => "id1" }, productId: "balun-1" },
+          { _id: { toString: () => "id2" }, productId: "balun-2" },
+        ]),
+      }),
+    } as any);
+    vi.mocked(getSkuStockDataUtil).mockReset();
+    vi.mocked(getSkuStockDataUtil).mockResolvedValue({ stock: 1, price: 1 });
+    vi.mocked(delay).mockClear();
+
+    await runSkuSliceForKonkUtil("balun", new Date("2025-03-01T12:00:00.000Z"));
+
+    const delayMs = vi.mocked(delay).mock.calls.map((c) => c[0] as number);
+    expect(delayMs.some((ms) => ms >= 3600)).toBe(true);
   });
 });

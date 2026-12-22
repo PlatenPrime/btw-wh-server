@@ -1,5 +1,6 @@
 import { BROWSER_REQUEST_TIMEOUT_MS } from "../../utils/browserRequest.js";
 import { createFreshImpitClient } from "../../utils/impitGet.js";
+import { wrapPromUaHttpClient } from "../wrap-promua-http-client/wrapPromUaHttpClient.js";
 
 export type PromUaHttpResponse = {
   status: number;
@@ -76,8 +77,6 @@ async function createNativePromUaImpitClient(): Promise<PromUaHttpClient> {
  * `SHARIK_HTTP_PROXY_URL` сюда не передаётся.
  */
 export async function createPromUaImpitClient(): Promise<PromUaHttpClient> {
-  if (testFactory) {
-    return testFactory();
-  }
-  return createNativePromUaImpitClient();
+  const client = testFactory ? await testFactory() : await createNativePromUaImpitClient();
+  return wrapPromUaHttpClient(client);
 }

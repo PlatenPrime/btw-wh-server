@@ -1,5 +1,10 @@
 import { createLogger } from "../../../logging/createLogger.js";
-import { releaseCompensatingRun, tryAcquireCompensatingRun } from "./compensatingRunStatus.js";
+import {
+  releaseCompensatingProcessRun,
+  releaseCompensatingRun,
+  tryAcquireCompensatingProcessRun,
+  tryAcquireCompensatingRun,
+} from "./compensatingRunStatus.js";
 import { runCompensatingSlicesForKonk } from "./runCompensatingSlicesForKonk.js";
 
 const log = createLogger({ module: "slice-compensation", job: "manual" });
@@ -9,7 +14,12 @@ const log = createLogger({ module: "slice-compensation", job: "manual" });
  * Для разового вызова после mongoose.connect без HTTP/JWT.
  */
 export async function runManualCompensatingSlice(konkName: string): Promise<void> {
+  if (!tryAcquireCompensatingProcessRun()) {
+    log.warn({ konkName }, "compensating slice already running");
+    return;
+  }
   if (!tryAcquireCompensatingRun(konkName)) {
+    releaseCompensatingProcessRun();
     log.warn({ konkName }, "compensating slice already running");
     return;
   }
@@ -27,5 +37,6 @@ export async function runManualCompensatingSlice(konkName: string): Promise<void
     log.error({ err, konkName }, "manual compensating slice failed");
   } finally {
     releaseCompensatingRun(konkName);
+    releaseCompensatingProcessRun();
   }
 }

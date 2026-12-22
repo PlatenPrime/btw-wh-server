@@ -167,10 +167,23 @@ describe("runCompensatingSliceRefetchLoop", () => {
     expect(vi.mocked(delay).mock.calls[0]![0]).toBe(100);
   });
 
-  it("resolves jitter by next item konkName (air = 2x default)", async () => {
+  it("paces after a Prom item instead of next-item air jitter", async () => {
     const processItem = vi.fn().mockResolvedValue({ refetched: 0, updated: 0 });
     const queue = [
       { konkName: "balun", dataKey: "1" },
+      { konkName: "air", dataKey: "2" },
+    ];
+
+    await runCompensatingSliceRefetchLoop(queue, processItem);
+
+    expect(delay).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(delay).mock.calls[0]![0] as number).toBeGreaterThanOrEqual(3600);
+  });
+
+  it("resolves jitter by next item konkName when current item is not Prom", async () => {
+    const processItem = vi.fn().mockResolvedValue({ refetched: 0, updated: 0 });
+    const queue = [
+      { konkName: "perfect", dataKey: "1" },
       { konkName: "air", dataKey: "2" },
     ];
 

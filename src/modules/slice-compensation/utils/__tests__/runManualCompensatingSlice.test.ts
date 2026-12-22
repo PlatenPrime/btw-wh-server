@@ -18,7 +18,9 @@ vi.mock("../runCompensatingSlicesForKonk.js", () => ({
 
 import {
   clearCompensatingRunsForTests,
+  isCompensatingProcessRunActive,
   isCompensatingRunActive,
+  tryAcquireCompensatingProcessRun,
   tryAcquireCompensatingRun,
 } from "../compensatingRunStatus.js";
 import { runCompensatingSlicesForKonk } from "../runCompensatingSlicesForKonk.js";
@@ -45,6 +47,19 @@ describe("runManualCompensatingSlice", () => {
       "compensating slice already running",
     );
     expect(isCompensatingRunActive("air")).toBe(true);
+    expect(isCompensatingProcessRunActive()).toBe(false);
+  });
+
+  it("warns and skips runner when process lock already held", async () => {
+    tryAcquireCompensatingProcessRun();
+
+    await runManualCompensatingSlice("balun");
+
+    expect(runCompensatingSlicesForKonk).not.toHaveBeenCalled();
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      { konkName: "balun" },
+      "compensating slice already running",
+    );
   });
 
   it("runs compensating slices and releases lock on success", async () => {

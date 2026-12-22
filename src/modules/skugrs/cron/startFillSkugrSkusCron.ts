@@ -4,6 +4,8 @@ import { formatFillSkugrSkusReport } from "../../../cron/analytics-notifications
 import { sendCronAnalyticsReport } from "../../../cron/analytics-notifications/sendCronAnalyticsReport.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import { isOriginBlockedError } from "../../browser/utils/browserOriginBlockedError.js";
+import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
+import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
 import { summarizeBrowserError } from "../../browser/utils/browserRequest.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import {
@@ -80,6 +82,7 @@ export function startFillSkugrSkusCron(): CronJob {
         let successCount = 0;
         let errorCount = 0;
         let airOriginBlocked = false;
+        let promRateLimited = false;
 
         for (const [index, skugr] of skugrs.entries()) {
           const skugrId = String(skugr._id);
@@ -99,6 +102,14 @@ export function startFillSkugrSkusCron(): CronJob {
             log.warn(
               { skugrId, index: index + 1, total: skugrs.length },
               "skugr refill air group skipped after origin block",
+            );
+            continue;
+          }
+
+          if (promRateLimited && isPromUaCompanySiteKonk(konkName)) {
+            log.warn(
+              { skugrId, konkName, index: index + 1, total: skugrs.length },
+              "skugr refill prom group skipped after rate limit",
             );
             continue;
           }
@@ -143,10 +154,18 @@ export function startFillSkugrSkusCron(): CronJob {
                 "skugr refill air groups aborted after origin block",
               );
             }
+
+            if (isPromUaRateLimitedError(error) && isPromUaCompanySiteKonk(konkName)) {
+              promRateLimited = true;
+              log.error({ konkName, skugrId }, "skugr refill prom groups aborted after rate limit");
+            }
           }
 
           if (!isLast && konkName.length > 0) {
             if (airOriginBlocked && normalizedKonk === "air") {
+              continue;
+            }
+            if (promRateLimited && isPromUaCompanySiteKonk(konkName)) {
               continue;
             }
             await delayBetweenSkugrGroups({
@@ -158,7 +177,7 @@ export function startFillSkugrSkusCron(): CronJob {
         }
 
         log.info(
-          { successCount, errorCount, total: skugrs.length, airOriginBlocked },
+          { successCount, errorCount, total: skugrs.length, airOriginBlocked, promRateLimited },
           "skugr refill finished",
         );
         await sendCronAnalyticsReport(

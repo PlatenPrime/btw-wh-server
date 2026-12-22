@@ -4,40 +4,61 @@ import { formatCronErrorReport } from "../../../cron/analytics-notifications/for
 import { sendCronAnalyticsReport } from "../../../cron/analytics-notifications/sendCronAnalyticsReport.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import { toSliceDate } from "../../../utils/sliceDate.js";
+import {
+  releaseCompensatingProcessRun,
+  tryAcquireCompensatingProcessRun,
+} from "../utils/compensatingRunStatus.js";
 import { runCompensatingSkuSlices } from "../utils/runCompensatingSkuSlices.js";
 
 const log = createLogger({ module: "slice-compensation", job: "cron" });
 
-/**
- * Компенсирующие срезы: ежедневно в 10:30 Europe/Kiev — повторный опрос позиций
- * с недостоверными данными в сегодняшних SkuSliceMonth.
- */
-export function startCompensatingSlicesCron(): CronJob {
+export type CompensatingCronPass = "10:30" | "15:00";
+
+async function runCompensatingCronPass(pass: CompensatingCronPass): Promise<void> {
+  if (!tryAcquireCompensatingProcessRun()) {
+    log.warn({ pass }, "compensating slices skipped: previous run still active");
+    return;
+  }
+  try {
+    const sliceDate = toSliceDate(new Date());
+    const sliceDateLabel = sliceDate.toISOString().slice(0, 10);
+    log.info({ sliceDateLabel, pass }, "starting compensating slices");
+    const sku = await runCompensatingSkuSlices(sliceDate);
+    log.info({ sku, pass }, "compensating slices completed");
+    await sendCronAnalyticsReport(
+      formatCompensatingSlicesReport({
+        sliceDateLabel,
+        sku,
+        pass,
+      }),
+    );
+  } catch (error) {
+    log.error({ err: error, pass }, "compensating slices cron failed");
+    await sendCronAnalyticsReport(formatCronErrorReport(`Compensating slices (${pass})`, error));
+  } finally {
+    releaseCompensatingProcessRun();
+  }
+}
+
+function startPassCron(schedule: string, pass: CompensatingCronPass): CronJob {
   const job = new CronJob(
-    "0 30 10 * * *",
+    schedule,
     async () => {
-      try {
-        const sliceDate = toSliceDate(new Date());
-        const sliceDateLabel = sliceDate.toISOString().slice(0, 10);
-        log.info({ sliceDateLabel }, "starting compensating slices");
-        const sku = await runCompensatingSkuSlices(sliceDate);
-        log.info({ sku }, "compensating slices completed");
-        await sendCronAnalyticsReport(
-          formatCompensatingSlicesReport({
-            sliceDateLabel,
-            sku,
-          }),
-        );
-      } catch (error) {
-        log.error({ err: error }, "compensating slices cron failed");
-        await sendCronAnalyticsReport(formatCronErrorReport("Compensating slices", error));
-      }
+      await runCompensatingCronPass(pass);
     },
     null,
     true,
     "Europe/Kiev",
   );
-
-  log.info({ schedule: "0 30 10 * * *", timezone: "Europe/Kiev" }, "cron started");
+  log.info({ schedule, timezone: "Europe/Kiev", pass }, "cron started");
   return job;
+}
+
+/**
+ * Компенсирующие срезы: 10:30 и 15:00 Europe/Kiev — повторный опрос позиций
+ * с недостоверными данными в сегодняшних SkuSliceMonth.
+ * Если предыдущий прогон ещё идёт, второй тик skip.
+ */
+export function startCompensatingSlicesCron(): CronJob[] {
+  return [startPassCron("0 30 10 * * *", "10:30"), startPassCron("0 0 15 * * *", "15:00")];
 }

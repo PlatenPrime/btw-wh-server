@@ -7,6 +7,7 @@ import {
   mergeSearchParamsFromSource,
 } from "../../../group-pages/utils/crawlHtmlGroupListingPages.js";
 import { parsePromUaGroupListingProducts } from "../../../group-pages/utils/parsePromUaGroupListingProducts.js";
+import { fetchPromUaListingHtml } from "../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
 import {
   getDojdevikGroupPagesProductsSchema,
   type GetDojdevikGroupPagesProductsInput,
@@ -48,5 +49,6 @@ export async function getDojdevikGroupPagesProducts(
       return mergeSearchParamsFromSource(next, groupUrl);
     },
     delayBeforeNextMs: getGroupPagesThrottleDelayMs,
+    getHtml: fetchPromUaListingHtml,
   });
 }

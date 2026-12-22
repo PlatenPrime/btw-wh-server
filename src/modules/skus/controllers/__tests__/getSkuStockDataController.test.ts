@@ -9,6 +9,7 @@ vi.mock("../../utils/getSkuStockDataUtil.js", () => ({
 
 import { getSkuStockDataUtil, UNSUPPORTED_KONK_CODE } from "../../utils/getSkuStockDataUtil.js";
 import { getSkuStockDataController } from "../get-sku-stock/getSkuStockDataController.js";
+import { PromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 const mockGetStock = vi.mocked(getSkuStockDataUtil);
 
@@ -89,6 +90,16 @@ describe("getSkuStockDataController", () => {
     await getSkuStockDataController(req, res);
     expect(responseStatus.code).toBe(200);
     expect(responseJson.data).toEqual({ stock: 10, price: 50 });
+  });
+
+  it("429 when Prom rate limited", async () => {
+    mockGetStock.mockRejectedValue(new PromUaRateLimitedError("429"));
+    const req = {
+      params: { id: "000000000000000000000004" },
+    } as unknown as Request;
+    await getSkuStockDataController(req, res);
+    expect(responseStatus.code).toBe(429);
+    expect(responseJson.message).toBe("Prom.ua rate limited");
   });
 
   it("500 when util throws non-unsupported error", async () => {

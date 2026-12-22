@@ -13,6 +13,9 @@
 | [`config/excludedCompetitors.ts`](../../src/modules/slices/config/excludedCompetitors.ts)           | Списки конкурентов: primary cron + compensation-only (`compensationExcludedCompetitors`) |
 | [`config/sliceRotationByKonk.ts`](../../src/modules/slices/config/sliceRotationByKonk.ts)           | Per-konk цикл среза (rotation): сколько дней и какой bucket сегодня                      |
 | [`config/competitorScrapeProfiles.ts`](../../src/modules/slices/config/competitorScrapeProfiles.ts) | Throttle-профили скрапинга по konk и типу run                                            |
+| [`config/promUaCompanySiteKonks.ts`](../../src/modules/slices/config/promUaCompanySiteKonks.ts)     | Prom company site konks (`balun`, `dojdevik`) на общем Railway IP                        |
+| [`config/promUaScrapeThrottle.ts`](../../src/modules/slices/config/promUaScrapeThrottle.ts)         | Лимиты Prom: 900 SKU/час, gap HTTP 300 мс, jitter 0–200                                  |
+| [`utils/delayAfterSkuFetch.ts`](../../src/modules/slices/utils/delayAfterSkuFetch.ts)               | Пауза после SKU: Prom — adaptive cycle, остальные — skuSlice jitter                      |
 | [`config/packFlipAutoApplyKonks.ts`](../../src/modules/slices/config/packFlipAutoApplyKonks.ts)     | Конкуренты, для которых sku-slices cron делает pack-flip review с записью                |
 | [`utils/sliceRotation.ts`](../../src/modules/slices/utils/sliceRotation.ts)                         | Bucket по `productId`, dayIndex по дате среза                                            |
 | [`utils/competitorScrapeThrottle.ts`](../../src/modules/slices/utils/competitorScrapeThrottle.ts)   | Resolve профилей и задержки между unit/page/group                                        |
@@ -58,6 +61,8 @@ Per-konk цикл в `sliceRotationByKonk` (сейчас пусто: Air без 
 ### Throttle скрапинга конкурентов
 
 `competitorScrapeProfiles` + `competitorScrapeThrottle` — единый источник jitter/pause для SKU-срезов, weekly skugr fill и group-pages pagination. Per-konk override в config map; runner'ы вызывают resolver, не hardcode `if (air)`.
+
+Prom company site (`balun`, `dojdevik`) сидит на одном Railway IP. HTTP к Prom идёт через process-wide serial gate. Между SKU runner вызывает `delayAfterSkuFetch`: цикл около 4 с (цель 900 SKU/час, потолок 1000), плюс мелкий jitter. Ночной sku-slices cron гоняет эти два konk последовательно. Первый HTTP 429 обрывает run, хвост не пишется `-1`.
 
 ### Pack-flip
 

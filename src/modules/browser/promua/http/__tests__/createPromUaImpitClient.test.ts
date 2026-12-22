@@ -18,10 +18,32 @@ describe("createPromUaImpitClient", () => {
   });
 
   it("uses test factory when set", async () => {
-    const client = { get: vi.fn(), post: vi.fn() };
+    const client = {
+      get: vi.fn().mockResolvedValue({ status: 200, body: "ok", cookieHeader: "" }),
+      post: vi.fn(),
+    };
     setPromUaHttpClientFactoryForTests(async () => client);
-    await expect(createPromUaImpitClient()).resolves.toBe(client);
+    const wrapped = await createPromUaImpitClient();
+    expect(wrapped).not.toBe(client);
+    await expect(wrapped.get("https://balun.com.ua/p1")).resolves.toEqual({
+      status: 200,
+      body: "ok",
+      cookieHeader: "",
+    });
+    expect(client.get).toHaveBeenCalledWith("https://balun.com.ua/p1");
     expect(createFreshImpitClient).not.toHaveBeenCalled();
+  });
+
+  it("throws on factory GET 429", async () => {
+    const client = {
+      get: vi.fn().mockResolvedValue({ status: 429, body: "slow", cookieHeader: "" }),
+      post: vi.fn(),
+    };
+    setPromUaHttpClientFactoryForTests(async () => client);
+    const wrapped = await createPromUaImpitClient();
+    await expect(wrapped.get("https://balun.com.ua/p1")).rejects.toMatchObject({
+      code: "PROMUA_RATE_LIMITED",
+    });
   });
 
   it("GETs and POSTs through a fresh Impit session without proxy args", async () => {

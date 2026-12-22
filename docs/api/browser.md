@@ -68,6 +68,20 @@
 
 ---
 
+### GET `/api/browser/balun/stock`
+
+**Запрос:** query `link` — полный URL страницы товара на сайте balun.com.ua.
+
+**Ответ 200:** `{ message: string, data: { stock: number, price: number, artikul?: string } }`.
+
+**Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`).
+
+**Ответ 429:** `{ message: string }` — Prom.ua rate limited.
+
+**Ответ 400:** `{ message: string, errors: ... }` — ошибка валидации `link` (Zod).
+
+---
+
 ### GET `/api/browser/dojdevik/stock`
 
 **Запрос:** query `link` — полный URL страницы товара на сайте dojdevik.com.ua.
@@ -75,6 +89,8 @@
 **Ответ 200:** `{ message: string, data: { stock: number, price: number, title?: string } }`.
 
 **Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`).
+
+**Ответ 429:** `{ message: string }` — Prom.ua rate limited.
 
 **Ответ 400:** `{ message: string, errors: ... }` — ошибка валидации `link` (Zod).
 

@@ -42,6 +42,19 @@ describe("formatKonkSliceStats", () => {
     ).toBe("air: ✅0 / ❌5283 / ⚠️0 — abort ORIGIN_BLOCKED remaining 5283");
   });
 
+  it("formats rate_limited abort", () => {
+    expect(
+      formatKonkSliceLine({
+        konkName: "balun",
+        count: 2,
+        errors: 8,
+        invalid: 0,
+        total: 10,
+        abortReason: "rate_limited",
+      }),
+    ).toBe("balun: ✅2 / ❌8 / ⚠️0 — abort RATE_LIMITED remaining 8");
+  });
+
   it("formats consecutive_invalid abort", () => {
     expect(
       formatKonkSliceLine({
@@ -124,6 +137,15 @@ describe("formatCompensatingSlicesReport", () => {
     expect(msg).toContain("Compensating slices");
     expect(msg).toContain("SKU: refetched=8, updated=4");
     expect(msg).not.toContain("Analog:");
+  });
+
+  it("includes pass label when provided", () => {
+    const msg = formatCompensatingSlicesReport({
+      sliceDateLabel: "2025-06-06",
+      sku: { refetched: 1, updated: 1 },
+      pass: "15:00",
+    });
+    expect(msg).toContain("Compensating slices 15:00");
   });
 });
 

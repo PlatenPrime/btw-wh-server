@@ -15,6 +15,7 @@ const ABORT_REASON_LABEL: Record<SkuSliceAbortReason, string> = {
   origin_blocked: "ORIGIN_BLOCKED",
   unsupported: "UNSUPPORTED",
   consecutive_invalid: "CONSECUTIVE_INVALID",
+  rate_limited: "RATE_LIMITED",
 };
 
 export function formatKonkSliceLine(stats: KonkSliceStats): string {

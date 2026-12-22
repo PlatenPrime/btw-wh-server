@@ -24,7 +24,10 @@ import {
   type SkuSliceAbortReason,
 } from "../../sku-reporting/constants/skuSliceRequestJitterMs.js";
 import { isOriginBlockedError } from "../../browser/utils/browserOriginBlockedError.js";
+import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 import { resetImpitClientCache } from "../../browser/utils/impitGet.js";
+import { delayAfterSkuFetch } from "../../slices/utils/delayAfterSkuFetch.js";
+import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import { loadSlicedSkusForKonk } from "./loadSlicedSkusForKonk.js";
 import { filterSlicedSkusForRotation } from "./filterSlicedSkusForRotation.js";
@@ -44,7 +47,27 @@ type SlicedSkuRow = {
   productId?: string;
 };
 
-type ProcessOutcome = "ok" | "origin_blocked" | "unsupported" | "consecutive_invalid";
+type ProcessOutcome =
+  "ok" | "origin_blocked" | "unsupported" | "consecutive_invalid" | "rate_limited";
+
+function isSliceAbortFetchError(err: unknown): boolean {
+  const e = err as Error & { code?: string };
+  return (
+    e.code === UNSUPPORTED_KONK_CODE || isOriginBlockedError(err) || isPromUaRateLimitedError(err)
+  );
+}
+
+function abortOutcomeFromError(
+  err: unknown,
+): Exclude<ProcessOutcome, "ok" | "consecutive_invalid"> {
+  if (isPromUaRateLimitedError(err)) {
+    return "rate_limited";
+  }
+  if (isOriginBlockedError(err)) {
+    return "origin_blocked";
+  }
+  return "unsupported";
+}
 
 async function fetchSkuStockWithRetry(konkName: string, productKey: string, skuId: string) {
   const log = createLogger({ module: "sku-slices", konkName });
@@ -56,10 +79,8 @@ async function fetchSkuStockWithRetry(konkName: string, productKey: string, skuI
     try {
       return await getSkuStockDataUtil(skuId);
     } catch (err) {
-      const e = err as Error & { code?: string };
-
-      if (e.code === UNSUPPORTED_KONK_CODE || isOriginBlockedError(err)) {
-        throw e;
+      if (isSliceAbortFetchError(err)) {
+        throw err;
       }
 
       lastError = err;
@@ -103,6 +124,7 @@ async function delayBetweenSkuFetches(args: {
   listTotal: number;
   fetchesInChunk?: number;
   counters?: SliceCounters;
+  startedAt?: number;
 }): Promise<void> {
   const { konkName, listIndex, listTotal } = args;
   if (listIndex >= listTotal - 1) {
@@ -122,6 +144,11 @@ async function delayBetweenSkuFetches(args: {
     ) {
       return;
     }
+  }
+
+  if (isPromUaCompanySiteKonk(konkName)) {
+    await delayAfterSkuFetch(konkName, args.startedAt ?? Date.now());
+    return;
   }
 
   const { minMs, maxMs } = resolveSkuSliceRequestJitterMs(konkName);
@@ -253,7 +280,14 @@ async function processOneSkuForSlice(args: {
     return "ok";
   } catch (err) {
     const e = err as Error & { code?: string };
-    if (e.code === UNSUPPORTED_KONK_CODE || isOriginBlockedError(err)) {
+    if (isSliceAbortFetchError(err)) {
+      const outcome = abortOutcomeFromError(err);
+      const abortMessage =
+        outcome === "rate_limited"
+          ? "prom.ua rate limited, sku slice aborted"
+          : outcome === "origin_blocked"
+            ? "origin blocked, sku slice aborted"
+            : "unsupported konk for stock fetch, slice aborted";
       log.error(
         {
           productKey,
@@ -263,12 +297,10 @@ async function processOneSkuForSlice(args: {
           invalid: counters.invalid,
           errors: counters.errors,
         },
-        isOriginBlockedError(err)
-          ? "origin blocked, sku slice aborted"
-          : "unsupported konk for stock fetch, slice aborted",
+        abortMessage,
       );
       counters.errors += args.listTotal - args.listIndex;
-      return isOriginBlockedError(err) ? "origin_blocked" : "unsupported";
+      return outcome;
     }
     counters.errors += 1;
     const msg = err instanceof Error ? err.message : String(err);
@@ -325,6 +357,7 @@ async function runAirSkuSliceWithChunks(args: {
         continue;
       }
 
+      const startedAt = Date.now();
       const outcome = await processOneSkuForSlice({
         konkName,
         sliceDate,
@@ -352,6 +385,7 @@ async function runAirSkuSliceWithChunks(args: {
           listTotal: withPid.length,
           fetchesInChunk,
           counters,
+          startedAt,
         });
       }
     }
@@ -405,6 +439,7 @@ async function runStandardSkuSliceLoop(args: {
     const productKey = sku.productId!.trim();
     const sliceData: Record<string, unknown> = {};
 
+    const startedAt = Date.now();
     const outcome = await processOneSkuForSlice({
       konkName,
       sliceDate,
@@ -426,6 +461,7 @@ async function runStandardSkuSliceLoop(args: {
         listIndex: i,
         listTotal: withPid.length,
         counters,
+        startedAt,
       });
     }
   }
@@ -435,9 +471,10 @@ async function runStandardSkuSliceLoop(args: {
 
 /**
  * Собирает срез по всем SKU конкурента: upsert документа, затем по каждому SKU
- * с паузой resolveSkuSliceRequestJitterMs(konk) (дефолт 500–1500 мс, air 2000–5000).
+ * с паузой resolveSkuSliceRequestJitterMs(konk) (дефолт 500–1500 мс, air 2000–5000);
+ * Prom company site — adaptive цикл ~900 SKU/час.
  * Air: чанки до 1000 fetch, паузы 10/100/1000, inter-chunk 45–60 мин + reset Impit.
- * ORIGIN_BLOCKED / unsupported / consecutive_invalid (air) обрывает цикл; Perfect consecutive abort снят.
+ * ORIGIN_BLOCKED / unsupported / rate_limited / consecutive_invalid (air) обрывает цикл; Perfect consecutive abort снят.
  * Proactive chunk stop не пишет errors.
  */
 export type SkuSliceKonkResult = {

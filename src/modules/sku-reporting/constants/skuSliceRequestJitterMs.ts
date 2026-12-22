@@ -50,7 +50,8 @@ export const AIR_SKU_SLICE_CONSECUTIVE_INVALID_ABORT = airSkuProfile.consecutive
 
 export type AirSkuSlicePauseKind = "none" | "cluster" | "block";
 
-export type SkuSliceAbortReason = "origin_blocked" | "unsupported" | "consecutive_invalid";
+export type SkuSliceAbortReason =
+  "origin_blocked" | "unsupported" | "consecutive_invalid" | "rate_limited";
 
 export function isAirSkuSliceChunkKonk(konkName: string): boolean {
   return normalizeCompetitorName(konkName) === "air";

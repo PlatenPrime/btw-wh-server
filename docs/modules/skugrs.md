@@ -51,7 +51,7 @@
 
 ### Weekly cron refill (вс 22:00 Kyiv)
 
-`startFillSkugrSkusCron` последовательно обходит все группы, кроме тех, для кого серверный fill выключен (`isServerSkugrFillDisabled`: air при `AIR_IDLE_MODE` — скип, не ошибка). Throttle из `slices/config/competitorScrapeProfiles` (`runKind: groupPagesFill` / `groupPagesPage`): между страницами листинга — jitter (дефолт 800–1600 ms; **air** 2000–4000 ms, актуален когда idle выключен); между группами **air** — inter-unit 45–90 s и cluster каждые 5 групп 20–40 s. При `ORIGIN_BLOCKED` на air-группе (idle выключен) cron **не обрабатывает оставшиеся air-группы** в этом run; группы других конкурентов продолжают.
+`startFillSkugrSkusCron` последовательно обходит все группы, кроме тех, для кого серверный fill выключен (`isServerSkugrFillDisabled`: air при `AIR_IDLE_MODE` — скип, не ошибка). Throttle из `slices/config/competitorScrapeProfiles` (`runKind: groupPagesFill` / `groupPagesPage`): между страницами листинга — jitter (дефолт 800–1600 ms; **air** 2000–4000 ms, актуален когда idle выключен); между группами **air** — inter-unit 45–90 s и cluster каждые 5 групп 20–40 s. Листинг balun/dojdevik идёт через тот же Prom Impit serial gate, что и stock. При `ORIGIN_BLOCKED` на air-группе (idle выключен) cron **не обрабатывает оставшиеся air-группы** в этом run; группы других конкурентов продолжают. При Prom HTTP 429 cron пропускает оставшиеся группы balun и dojdevik.
 
 Air refill при idle — unpacked-расширение [`chrome-extensions/air-skugr-fill`](../../chrome-extensions/air-skugr-fill): очередь `GET /api/skugrs/client/air/pending`, по страницам `POST /api/skugrs/client/air/id/:id/fill-page`. Контракт: [клиентский refill Air](../frontend/air-client-skugr-fill.md).
 

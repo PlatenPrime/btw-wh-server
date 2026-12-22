@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   clearCompensatingRunsForTests,
+  isCompensatingProcessRunActive,
   isCompensatingRunActive,
+  releaseCompensatingProcessRun,
   releaseCompensatingRun,
+  tryAcquireCompensatingProcessRun,
   tryAcquireCompensatingRun,
 } from "../compensatingRunStatus.js";
 
@@ -34,5 +37,14 @@ describe("compensatingRunStatus", () => {
 
   it("rejects empty/whitespace konk", () => {
     expect(tryAcquireCompensatingRun("   ")).toBe(false);
+  });
+
+  it("acquires process-wide compensation lock once", () => {
+    expect(tryAcquireCompensatingProcessRun()).toBe(true);
+    expect(isCompensatingProcessRunActive()).toBe(true);
+    expect(tryAcquireCompensatingProcessRun()).toBe(false);
+    releaseCompensatingProcessRun();
+    expect(isCompensatingProcessRunActive()).toBe(false);
+    expect(tryAcquireCompensatingProcessRun()).toBe(true);
   });
 });
