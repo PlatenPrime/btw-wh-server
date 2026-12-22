@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getBalunGroupPagesProducts } from "../getBalunGroupPagesProducts.js";
 import { fetchPromUaListingHtml } from "../../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
 
+vi.mock("../../../../promua/promuaIdleMode.js", () => ({ PROMUA_IDLE_MODE: false }));
 vi.mock("../../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js", () => ({
   fetchPromUaListingHtml: vi.fn(),
 }));

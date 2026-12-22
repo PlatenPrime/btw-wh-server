@@ -4,6 +4,8 @@ export { deleteSkugrByIdController } from "./delete-skugr-by-id/deleteSkugrByIdC
 export { deleteSkugrWithSkusController } from "./delete-skugr-with-skus/deleteSkugrWithSkusController.js";
 export { fillSkugrSkusController } from "./fill-skugr-skus/fillSkugrSkusController.js";
 export { getAirClientSkugrPendingController } from "./get-air-client-pending/getAirClientSkugrPendingController.js";
+export { getClientSkugrPendingController } from "./get-client-pending/getClientSkugrPendingController.js";
+export { postClientFillPageController } from "./post-client-fill-page/postClientFillPageController.js";
 export { getAllSkugrsController } from "./get-all-skugrs/getAllSkugrsController.js";
 export { getSkugrByIdController } from "./get-skugr-by-id/getSkugrByIdController.js";
 export { postAirClientFillPageController } from "./post-air-client-fill-page/postAirClientFillPageController.js";

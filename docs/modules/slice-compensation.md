@@ -12,7 +12,7 @@
 | ----------------- | ----------------------------------- | ------------------------------ | ---------------------------- |
 | **SkuSliceMonth** | invalid stock/price по правилам SKU | `getSkuStockDataUtil` по `_id` | если ответ не полный `-1/-1` |
 
-Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air исключён из server compensation** (cron 12:00 и ручной POST по `konkName=air` дают пустую очередь). Дозаполнение Air SKU — только client-ingestion в [sku-slices](sku-slices.md). Prom HTTP 429 обрывает очередь: хвост остаётся `-1` и может попасть в следующий проход.
+Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 12:00 и ручной POST по этим `konkName` дают пустую очередь). Дозаполнение — client-ingestion в [sku-slices](sku-slices.md). Prom HTTP 429 обрывает очередь только если idle выключен и compensation снова ходит на витрину.
 
 ## Связи
 

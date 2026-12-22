@@ -68,13 +68,13 @@ Sku — документ, описывающий единицу товара к�
 - создание и обновление (`POST`, `PATCH`) — роль ADMIN;
 - удаление (`DELETE`) — роль PRIME.
 
-Массовое создание SKU при привязке к группе конкурента выполняется через **POST `/api/skugrs/id/:id/fill-skus`**. Для Air при `AIR_IDLE_MODE` — **POST `/api/skugrs/client/air/id/:id/fill-page`** (см. [модуль Skugrs](./skugrs.md) и [API Skugrs](../api/skugrs.md)).
+Массовое создание SKU при привязке к группе конкурента выполняется через **POST `/api/skugrs/id/:id/fill-skus`**. Для Air / Balun / Dojdevik при idle — **POST `/api/skugrs/client/:konkName/id/:id/fill-page`** (см. [модуль Skugrs](./skugrs.md) и [API Skugrs](../api/skugrs.md)).
 
 Список SKU конкретной группы (по id из поля `skugr.skus`) — **GET `/api/skus/by-skugr/:skugrId`** с пагинацией и тем же `search`, см. [API Skus](../api/skus.md).
 
 ### Live-остаток и цена
 
-Эндпоинт **GET `/api/skus/id/:id/stock`** по запросу опрашивает сайт конкурента: по `konkName` выбирается скрапер, по `url` карточки читаются актуальные `stock` и `price`. Это не данные из `SkuSliceMonth` и не Btrade — только live-снимок для карточки SKU на фронте. Ответ по-прежнему `{ stock, price }`; побочно при пустом `Sku.artikul` скрапер может один раз заполнить артикул с HTML (кроме sharte). Поддерживаются air, balun, yumi, yumin, sharte, perfect, svbum, dojdevik, partymall. Для ручного дозаполнения срезов Air остаётся [frontend: air-client-sku-slices](../frontend/air-client-sku-slices.md). Подробности live UX — [frontend: sku-live-stock](../frontend/sku-live-stock.md); artikul — [frontend: sku-artikul](../frontend/sku-artikul.md).
+Эндпоинт **GET `/api/skus/id/:id/stock`** по запросу опрашивает сайт конкурента: по `konkName` выбирается скрапер, по `url` карточки читаются актуальные `stock` и `price`. Это не данные из `SkuSliceMonth` и не Btrade — только live-снимок для карточки SKU на фронте. Ответ по-прежнему `{ stock, price }`; побочно при пустом `Sku.artikul` скрапер может один раз заполнить артикул с HTML (кроме sharte). Поддерживаются air, balun, yumi, yumin, sharte, perfect, svbum, dojdevik, partymall. Для idle konk (`air`, `balun`, `dojdevik`) live не ходит на сайт и даёт 404/`-1`. Ручное дозаполнение срезов — [frontend: client-scrape-compensation](../frontend/client-scrape-compensation.md). Подробности live UX — [frontend: sku-live-stock](../frontend/sku-live-stock.md); artikul — [frontend: sku-artikul](../frontend/sku-artikul.md).
 
 ## API эндпоинты
 

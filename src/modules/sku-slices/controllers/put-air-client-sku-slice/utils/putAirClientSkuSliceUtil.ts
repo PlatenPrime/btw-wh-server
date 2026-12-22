@@ -1,4 +1,6 @@
 import { readAirProductFromHtml } from "../../../../browser/air/utils/air-product-page-from-html/readAirProductFromHtml.js";
+import { readPromUaClientSliceFromHtml } from "../../../../browser/promua/read-promua-client-slice-from-html/readPromUaClientSliceFromHtml.js";
+import type { PromUaClientCartOutcome } from "../../../../browser/promua/resolve-promua-client-slice-stock/resolvePromUaClientSliceStock.js";
 import { isInvalidSliceStockResult } from "../../../../slices/utils/isInvalidSliceStockResult.js";
 import { toOpenKyivSliceDate } from "../../../../../utils/sliceDate.js";
 import { Sku } from "../../../../skus/models/Sku.js";
@@ -11,8 +13,19 @@ import { scheduleAfterSkuSliceStockMutation } from "../../../../sku-reporting/ut
 import { isSkuSliceDataKeyFilled } from "../../../utils/isSkuSliceDataKeyFilled.js";
 import { getDayPoint, upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
 import { ensureSkuSliceDayMeta } from "../../../utils/skuSliceDayMetaStore.js";
+import { isClientSliceIngestKonk } from "../../../../slices/config/clientIngestKonks.js";
+import { isPromUaCompanySiteKonk } from "../../../../slices/config/promUaCompanySiteKonks.js";
+import { normalizeCompetitorName } from "../../../../slices/config/excludedCompetitors.js";
 
 export type PutAirClientSkuSliceStatus = "saved" | "skipped";
+
+export type PutClientSkuSliceInput = {
+  skuId: string;
+  konkName: string;
+  sourceUrl: string;
+  html: string;
+  cart?: PromUaClientCartOutcome;
+};
 
 export type PutAirClientSkuSliceResult =
   | {
@@ -28,22 +41,65 @@ export type PutAirClientSkuSliceResult =
       code:
         | "SKU_NOT_FOUND"
         | "NOT_AIR"
+        | "NOT_CLIENT_INGEST"
+        | "KONK_MISMATCH"
         | "NOT_SLICED"
         | "URL_MISMATCH"
         | "PARSE_FAILED"
+        | "CART_REQUIRED"
         | "NO_PRODUCT_ID";
       message: string;
     };
 
+function parseClientSliceHtml(
+  konkName: string,
+  html: string,
+  cart: PromUaClientCartOutcome | undefined,
+):
+  | { ok: true; stock: number; price: number; artikul?: string }
+  | { ok: false; code: "PARSE_FAILED" | "CART_REQUIRED"; message: string } {
+  if (konkName === AIR_CLIENT_SLICE_KONK) {
+    const parsed = readAirProductFromHtml(html);
+    if (isInvalidSliceStockResult(parsed)) {
+      return {
+        ok: false,
+        code: "PARSE_FAILED",
+        message: "HTML did not contain valid stock/price",
+      };
+    }
+    return parsed.artikul
+      ? { ok: true, stock: parsed.stock, price: parsed.price, artikul: parsed.artikul }
+      : { ok: true, stock: parsed.stock, price: parsed.price };
+  }
+
+  if (!isPromUaCompanySiteKonk(konkName)) {
+    return {
+      ok: false,
+      code: "PARSE_FAILED",
+      message: "HTML did not contain valid stock/price",
+    };
+  }
+
+  return readPromUaClientSliceFromHtml({ konkName, html, cart });
+}
+
 /**
- * Парсит HTML Air-страницы и идемпотентно дозаполняет открытый SkuSliceMonth
+ * Парсит HTML client-ingest страницы и идемпотентно дозаполняет открытый SkuSliceMonth
  * только если ключ отсутствует или содержит -1.
- * Дата та же, что у pending: с 20:00 Киев — следующий календарный день.
  */
-export async function putAirClientSkuSliceUtil(
-  input: PutAirClientSkuSliceInput,
+export async function putClientSkuSliceUtil(
+  input: PutClientSkuSliceInput,
   now: Date = new Date(),
 ): Promise<PutAirClientSkuSliceResult> {
+  const requestedKonk = normalizeCompetitorName(input.konkName);
+  if (!isClientSliceIngestKonk(requestedKonk)) {
+    return {
+      ok: false,
+      code: "NOT_CLIENT_INGEST",
+      message: "Sku competitor is not a client-ingest konk",
+    };
+  }
+
   const sku = await Sku.findById(input.skuId).select("konkName productId url").lean();
 
   if (!sku) {
@@ -55,11 +111,14 @@ export async function putAirClientSkuSliceUtil(
   }
 
   const konkName = (sku.konkName ?? "").trim().toLowerCase();
-  if (konkName !== AIR_CLIENT_SLICE_KONK) {
+  if (konkName !== requestedKonk) {
     return {
       ok: false,
-      code: "NOT_AIR",
-      message: "Sku competitor is not air",
+      code: requestedKonk === AIR_CLIENT_SLICE_KONK ? "NOT_AIR" : "KONK_MISMATCH",
+      message:
+        requestedKonk === AIR_CLIENT_SLICE_KONK
+          ? "Sku competitor is not air"
+          : "Sku competitor does not match client ingest konk",
     };
   }
 
@@ -73,7 +132,7 @@ export async function putAirClientSkuSliceUtil(
   }
 
   const inSlicedGroup = await Skugr.exists({
-    konkName: AIR_CLIENT_SLICE_KONK,
+    konkName,
     isSliced: true,
     skus: sku._id,
   });
@@ -81,7 +140,7 @@ export async function putAirClientSkuSliceUtil(
     return {
       ok: false,
       code: "NOT_SLICED",
-      message: "Sku is not in any sliced Air group",
+      message: "Sku is not in any sliced group for this konk",
     };
   }
 
@@ -93,13 +152,9 @@ export async function putAirClientSkuSliceUtil(
     };
   }
 
-  const parsed = readAirProductFromHtml(input.html);
-  if (isInvalidSliceStockResult(parsed)) {
-    return {
-      ok: false,
-      code: "PARSE_FAILED",
-      message: "HTML did not contain valid stock/price",
-    };
+  const parsed = parseClientSliceHtml(konkName, input.html, input.cart);
+  if (!parsed.ok) {
+    return parsed;
   }
 
   await maybeSetSkuArtikulIfEmpty(input.skuId, parsed.artikul);
@@ -107,9 +162,9 @@ export async function putAirClientSkuSliceUtil(
   const sliceDate = toOpenKyivSliceDate(now);
   const dataItem = { stock: parsed.stock, price: parsed.price };
 
-  await ensureSkuSliceDayMeta(AIR_CLIENT_SLICE_KONK, sliceDate);
+  await ensureSkuSliceDayMeta(konkName, sliceDate);
 
-  const existing = await getDayPoint(AIR_CLIENT_SLICE_KONK, productId, sliceDate);
+  const existing = await getDayPoint(konkName, productId, sliceDate);
   if (isSkuSliceDataKeyFilled(existing)) {
     return {
       ok: true,
@@ -121,12 +176,10 @@ export async function putAirClientSkuSliceUtil(
     };
   }
 
-  await upsertDayPoint(AIR_CLIENT_SLICE_KONK, productId, sliceDate, dataItem);
+  await upsertDayPoint(konkName, productId, sliceDate, dataItem);
 
-  // Full-day rematerialize не ждём: coalesce в фоне, иначе каждый saved PUT
-  // тянет O(весь каталог Air) и батч client-ingest уходит в slow request.
   scheduleAfterSkuSliceStockMutation({
-    konkName: AIR_CLIENT_SLICE_KONK,
+    konkName,
     dayD: sliceDate,
   });
 
@@ -138,4 +191,23 @@ export async function putAirClientSkuSliceUtil(
     stock: dataItem.stock,
     price: dataItem.price,
   };
+}
+
+/**
+ * Парсит HTML Air-страницы и идемпотентно дозаполняет открытый SkuSliceMonth
+ * только если ключ отсутствует или содержит -1.
+ */
+export async function putAirClientSkuSliceUtil(
+  input: PutAirClientSkuSliceInput,
+  now: Date = new Date(),
+): Promise<PutAirClientSkuSliceResult> {
+  return putClientSkuSliceUtil(
+    {
+      skuId: input.skuId,
+      konkName: AIR_CLIENT_SLICE_KONK,
+      sourceUrl: input.sourceUrl,
+      html: input.html,
+    },
+    now,
+  );
 }

@@ -34,11 +34,11 @@ Slim документ `(konkName, date)` без точек: `rotationMeta`, `sta
 
 - **Sku** — `productId` совпадает с ключами в `SkuSliceMonth`.
 - **Skugr** — cron и client-pending обходят только SKU из групп с `isSliced: true`.
-- **browser** — серверный скрапинг через `getSkuStockDataUtil` (Air и Prom company site Balun/Dojdevik через impit); HTML-парсер Air также используется в client-ingestion.
+- **browser** — серверный скрапинг через `getSkuStockDataUtil`. При idle Air и Prom company site Balun/Dojdevik сеть не вызывают и пишут `-1/-1`. HTML-парсеры Air и Prom используются в client-ingestion.
 
 ## Сбор данных
 
-Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/config/excludedCompetitors` (сейчас из sku-cron исключён `yumi`; Air в primary cron остаётся). Balun и dojdevik в этом cron идут **последовательно** (общий Prom IP); остальные konk по-прежнему параллельно. Rotation в `sliceRotationByKonk` сейчас пустая: Air берёт полный sliced-каталог за день. Jitter из `resolveSkuSliceRequestJitterMs` / `competitorScrapeProfiles`; для Prom — adaptive цикл ~700 SKU/час (джиттер 4.5–6 с). Для Air — ярусы пауз и **чанки по 1000 HTTP fetch** с паузой 45–60 мин и `resetImpitClientCache`. Следующий чанк только по pending (valid точка в months skip без fetch). Abort: Cloudflare `ORIGIN_BLOCKED`, Prom HTTP 429 (`rate_limited`), unsupported konk, либо **15 подряд** soft-invalid. 429 не ретраится. TG-итог по konk включает `abortReason`. Ключ даты — `toNextKyivSliceDate`.
+Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/config/excludedCompetitors` (сейчас из sku-cron исключён `yumi`; Air в primary cron остаётся). При idle Air / Balun / Dojdevik ночной прогон быстро пишет `-1/-1` без HTTP к витрине. Когда idle выключен, Balun и dojdevik идут **последовательно** (общий Prom IP); остальные konk по-прежнему параллельно. Rotation в `sliceRotationByKonk` сейчас пустая: Air берёт полный sliced-каталог за день. Jitter из `resolveSkuSliceRequestJitterMs` / `competitorScrapeProfiles`; для Prom — adaptive цикл ~700 SKU/час (джиттер 4.5–6 с). Для Air — ярусы пауз и **чанки по 1000 HTTP fetch** с паузой 45–60 мин и `resetImpitClientCache`. Следующий чанк только по pending (valid точка в months skip без fetch). Abort: Cloudflare `ORIGIN_BLOCKED`, Prom HTTP 429 (`rate_limited`), unsupported konk, либо **15 подряд** soft-invalid. 429 не ретраится. TG-итог по konk включает `abortReason`. Ключ даты — `toNextKyivSliceDate`.
 
 После срезов всех конкурентов — post-pass: pack-flip auto-apply (`perfect`), manufacturer rollup. Авто-коррекций всплесков остатка нет. ApiTask `sku-slices.post-corrections.run` повторяет тот же набор (со скоупом по `konkName`, если задан).
 
@@ -46,12 +46,14 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 
 Параллельно — сохранённые диапазоны ([sku-stock-bands](sku-stock-bands.md)): `POST .../stock-bands/:bandId/discover` фильтрует sandwich через `normalMax` (left optional), batch ApiTask `sku-slices.stock-band.batch-correct` — тот же RTL. Гайд: [frontend: sku-stock-bands](../frontend/sku-stock-bands.md).
 
-### Client-ingestion для Air
+### Client-ingestion для Air, Balun, Dojdevik
 
-1. `GET /client/air/pending` — очередь missing/`-1` среди sliced Air SKU по сегодняшним точкам в months;
-2. `PUT /client/air/sku/:skuId` — HTML → запись в months только если ключ отсутствует или `-1`; rollup manufacturer sales после `saved` — асинхронный coalesce (ответ PUT не ждёт full-day rematerialize).
+1. `GET /client/:konkName/pending` — очередь missing/`-1` среди sliced SKU konk по открытым точкам в months. Air-алиасы `/client/air/*` сохранены.
+2. `PUT /client/:konkName/sku/:skuId` — HTML (для in-stock Prom ещё cart outcome) → запись в months только если ключ отсутствует или `-1`; rollup manufacturer sales после `saved` — асинхронный coalesce.
 
-Гайд: [frontend: air-client-sku-slices](../frontend/air-client-sku-slices.md).
+Сервер остаётся парсером: Air читает остаток из HTML, Prom OOS — из HTML, Prom in-stock требует клиентский GraphQL clamp. Server compensation эти три konk не опрашивает.
+
+Гайд: [frontend: client-scrape-compensation](../frontend/client-scrape-compensation.md).
 
 ## HTTP
 
@@ -68,8 +70,10 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 - `POST /api/sku-slices/skugr/:skugrId/run-today` — ручной scrape группы за сегодня
 - `POST /api/sku-slices/post-corrections/run` — post-pass за период (ApiTask, 202): pack-flip + rollup; optional `konkName`
 - `GET /api/sku-slices/sku/:skuId/range` — плотный ряд с forward-fill
-- `GET /api/sku-slices/client/air/pending` — очередь client-ingest
-- `PUT /api/sku-slices/client/air/sku/:skuId` — запись точки из HTML
+- `GET /api/sku-slices/client/air/pending` — очередь client-ingest Air (алиас)
+- `PUT /api/sku-slices/client/air/sku/:skuId` — запись точки Air из HTML (алиас)
+- `GET /api/sku-slices/client/:konkName/pending` — очередь client-ingest air/balun/dojdevik
+- `PUT /api/sku-slices/client/:konkName/sku/:skuId` — запись точки из HTML (+ cart для Prom)
 
 Подробности: [API sku-slices](../api/sku-slices.md).
 

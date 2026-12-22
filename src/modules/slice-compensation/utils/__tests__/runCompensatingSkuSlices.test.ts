@@ -102,6 +102,21 @@ describe("runCompensatingSkuSlices", () => {
     expect(getSkuStockDataUtil).not.toHaveBeenCalled();
   });
 
+  it("skips balun and dojdevik when they are compensation-excluded", async () => {
+    vi.mocked(getCompensationExcludedCompetitorSet).mockReturnValue(new Set(["balun", "dojdevik"]));
+    vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([{ konkName: "balun" }, { konkName: "dojdevik" }]),
+      }),
+    } as never);
+    mockDayMap({ P1: { stock: -1, price: -1 } });
+
+    const r = await runCompensatingSkuSlices(sliceDate);
+
+    expect(r).toEqual({ refetched: 0, updated: 0 });
+    expect(getSkuStockDataUtil).not.toHaveBeenCalled();
+  });
+
   it("does not update when fetch still returns -1/-1", async () => {
     mockDayMap({ P1: { stock: -1, price: -1 } });
     mockSkuFindOne("sid1");

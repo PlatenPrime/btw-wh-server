@@ -146,6 +146,40 @@
 
 **Ошибки:** 400 (валидация / не air / не sliced / URL mismatch), 401, 403, 404 (sku не найден), 422 (HTML без валидных stock/price), 500.
 
+Алиас generic-канала ниже. Для balun/dojdevik использовать `/client/:konkName/...`.
+
+---
+
+### GET `/api/sku-slices/client/:konkName/pending`
+
+Очередь SKU client-ingest (`air` | `balun` | `dojdevik`) без валидной точки открытого среза. Те же правила выборки, что у Air pending.
+
+**Path:** `konkName` — `air`, `balun` или `dojdevik`.
+
+**Ответ 200:** как у Air pending (`date`, `items`, `rotation`).
+
+**Ошибки:** 400 (неподдерживаемый konk), 401, 403, 500.
+
+---
+
+### PUT `/api/sku-slices/client/:konkName/sku/:skuId`
+
+Идемпотентная запись точки открытого среза из HTML first-party страницы. Сервер к витрине не ходит.
+
+**Path:** `konkName`, `skuId` ObjectId.
+
+**Body:**
+
+- `sourceUrl` (string, URL) — совпадает с `Sku.url`
+- `html` (string, 1…2_000_000)
+- `cart` (опционально) `{ quantity: number ≥ 0, graphqlPrice: number ≥ 0 | null }` — обязателен для in-stock Prom; для Air не используется
+
+OOS Prom с ценой в HTML пишется как `stock: 0` без `cart`. In-stock без `cart` — 422 `CART_REQUIRED`. Dojdevik нормализует пачки в штуки тем же парсером, что серверный stock.
+
+**Ответ 200:** как у Air PUT.
+
+**Ошибки:** 400 (`NOT_CLIENT_INGEST`, `KONK_MISMATCH`, `NOT_SLICED`, `URL_MISMATCH`, валидация), 401, 403, 404, 422 (`PARSE_FAILED`, `CART_REQUIRED`), 500.
+
 ---
 
 ### GET `/api/sku-slices/sku/:skuId`

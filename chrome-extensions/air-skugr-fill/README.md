@@ -2,7 +2,7 @@
 
 Клиентский refill товарных групп Air. Сборки нет — копируй папку на клиент как есть.
 
-Контракт API: `docs/frontend/air-client-skugr-fill.md`.
+Контракт API: `docs/frontend/client-scrape-compensation.md`. Супер-расширение `chrome-extensions/btw-client-scrape` покрывает тот же fill плюс Balun/Dojdevik.
 
 ## Установка
 

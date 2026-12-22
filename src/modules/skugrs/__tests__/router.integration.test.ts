@@ -234,6 +234,69 @@ describe("Skugrs router integration", () => {
     });
   });
 
+  describe("GET /api/skugrs/client/balun/pending", () => {
+    it("200 returns balun groups", async () => {
+      const balun = await Skugr.create({
+        konkName: "balun",
+        prodName: "p",
+        title: "Balun G",
+        url: "https://balun.com.ua/ua/g1",
+        skus: [],
+      });
+      await Skugr.create({
+        konkName: "air",
+        prodName: "p",
+        title: "Air",
+        url: "https://airballoons.com.ua/g",
+        skus: [],
+      });
+
+      const response = await request(app)
+        .get("/api/skugrs/client/balun/pending")
+        .set(createAuthHeader())
+        .expect(200);
+
+      expect(response.body.data.items).toEqual([
+        {
+          skugrId: balun._id.toString(),
+          title: "Balun G",
+          url: "https://balun.com.ua/ua/g1",
+          prodName: "p",
+        },
+      ]);
+    });
+  });
+
+  describe("POST /api/skugrs/client/balun/id/:id/fill-page", () => {
+    const groupUrl = "https://balun.com.ua/ua/g123-pastel";
+
+    it("200 fills Prom listing html", async () => {
+      const skugr = await Skugr.create({
+        konkName: "balun",
+        prodName: "acme",
+        title: "B",
+        url: groupUrl,
+        skus: [],
+      });
+      const response = await request(app)
+        .post(`/api/skugrs/client/balun/id/${skugr._id.toString()}/fill-page`)
+        .set(createAuthHeader())
+        .send({
+          sourceUrl: groupUrl,
+          pageUrl: groupUrl,
+          html: `<button data-qaid="buy-button" data-product-id="333"
+            data-product-name="Three"
+            data-product-url="/ua/p333.html"
+            data-product-big-picture="https://images.prom.ua/c.jpg"></button>`,
+        })
+        .expect(200);
+
+      expect(response.body.data.productsOnPage).toBe(1);
+      expect(response.body.data.stats.created).toBe(1);
+      expect(await Sku.countDocuments({ productId: "balun-333" })).toBe(1);
+    });
+  });
+
   describe("POST /api/skugrs/id/:id/fill-skus", () => {
     it("410 migrated to apitasks", async () => {
       const skugr = await Skugr.create({

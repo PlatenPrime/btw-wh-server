@@ -9,9 +9,11 @@ import {
   deleteSkugrWithSkusController,
   fillSkugrSkusController,
   getAirClientSkugrPendingController,
+  getClientSkugrPendingController,
   getAllSkugrsController,
   getSkugrByIdController,
   postAirClientFillPageController,
+  postClientFillPageController,
   purgePromotedFromNewskuController,
   setIsSlicedController,
   updateSkugrByIdController,
@@ -30,6 +32,18 @@ router.post(
   checkAuth,
   checkRoles([RoleType.ADMIN]),
   asyncHandler(postAirClientFillPageController),
+);
+router.get(
+  "/client/:konkName/pending",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(getClientSkugrPendingController),
+);
+router.post(
+  "/client/:konkName/id/:id/fill-page",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(postClientFillPageController),
 );
 router.get("/", checkAuth, checkRoles([RoleType.ADMIN]), asyncHandler(getAllSkugrsController));
 router.get(

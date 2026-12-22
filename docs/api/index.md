@@ -41,6 +41,7 @@ API системы управления складом предоставляе�
 - [Фронтенд: диапазоны остатков](../frontend/sku-stock-bands.md) — CRUD диапазонов + discover/batch-correct
 - [Фронтенд: правка точки SkuSlice](../frontend/patch-sku-slice.md) — PATCH stock/price за дату, диапазон или массив периодов
 - [Фронтенд: scrape срезов группы на сегодня](../frontend/run-skugr-slices-today.md) — POST run-today по Skugr
+- [Фронтенд: клиентская компенсация Air/Balun/Dojdevik](../frontend/client-scrape-compensation.md) — pending, расширение, fill, live idle
 - [API Slice Compensation](slice-compensation.md) — `/api/slice-compensation` — внеочередной compensating refetch по конкуренту
 - [API Grabo Skus](grabo-skus.md) — `/api/grabo-skus` — каталог производителя Grabo: список, карточка, ручной срез; Excel — 410 → excel-jobs
 - [API Sku Excel Reports](sku-excel-reports.md) — `/api/sku-excel-reports` — 410, миграция на excel-jobs

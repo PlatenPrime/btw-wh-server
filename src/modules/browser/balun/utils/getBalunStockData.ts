@@ -7,6 +7,7 @@ import {
 } from "./balun-product-types/balunProductInfo.js";
 import { normalizeBalunOutcome } from "./balun-normalize-outcome/normalizeBalunOutcome.js";
 import { parseBalunHtmlPrice } from "./parse-balun-html-price/parseBalunHtmlPrice.js";
+import { PROMUA_IDLE_MODE } from "../../promua/promuaIdleMode.js";
 
 export type { BalunProductInfo } from "./balun-product-types/balunProductInfo.js";
 export { BALUN_ORIGIN } from "./balun-product-types/balunProductInfo.js";
@@ -24,6 +25,10 @@ type BalunHtmlContext = {
  * Негативный исход — `{ stock: -1, price: -1 }`.
  */
 export async function getBalunStockData(link: string): Promise<BalunProductInfo> {
+  if (PROMUA_IDLE_MODE) {
+    return BALUN_NEGATIVE_OUTCOME;
+  }
+
   if (!link || typeof link !== "string") {
     throw new Error("Link is required and must be a string");
   }

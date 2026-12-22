@@ -74,7 +74,7 @@
 
 **Ответ 200:** `{ message: string, data: { stock: number, price: number, artikul?: string } }`.
 
-**Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`).
+**Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`). При `PROMUA_IDLE_MODE` сервер к витрине не ходит и сразу отдаёт этот исход.
 
 **Ответ 429:** `{ message: string }` — Prom.ua rate limited.
 
@@ -88,7 +88,7 @@
 
 **Ответ 200:** `{ message: string, data: { stock: number, price: number, title?: string } }`.
 
-**Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`).
+**Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`). При `PROMUA_IDLE_MODE` сервер к витрине не ходит и сразу отдаёт этот исход.
 
 **Ответ 429:** `{ message: string }` — Prom.ua rate limited.
 

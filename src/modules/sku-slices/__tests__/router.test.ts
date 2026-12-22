@@ -13,6 +13,8 @@ describe("sku-slices router", () => {
       "/day-invalid",
       "/client/air/pending",
       "/client/air/sku/:skuId",
+      "/client/:konkName/pending",
+      "/client/:konkName/sku/:skuId",
       "/pack-flips",
       "/skugr/:skugrId/run-today",
       "/post-corrections/run",

@@ -8,6 +8,7 @@ import {
   discoverBandSpikeController,
   discoverStockBandController,
   getAirClientPendingController,
+  getClientPendingController,
   getPackFlipReviewController,
   getSkuSliceByDateController,
   getSkuSliceController,
@@ -17,6 +18,7 @@ import {
   patchSkuSliceByDateController,
   postSkuSlicePostCorrectionsController,
   putAirClientSkuSliceController,
+  putClientSkuSliceController,
   runSkugrSlicesTodayController,
 } from "./controllers/index.js";
 
@@ -46,6 +48,18 @@ router.put(
   checkAuth,
   checkRoles([RoleType.ADMIN]),
   asyncHandler(putAirClientSkuSliceController),
+);
+router.get(
+  "/client/:konkName/pending",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(getClientPendingController),
+);
+router.put(
+  "/client/:konkName/sku/:skuId",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(putClientSkuSliceController),
 );
 router.get(
   "/pack-flips",

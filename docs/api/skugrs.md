@@ -76,7 +76,7 @@
 
 ### POST `/api/skugrs/id/:id/fill-skus`
 
-**410** `API_TASKS_MIGRATED`, kind `skugrs.fill-skus`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId, maxPages? }`. Для air при idle по-прежнему клиентский `fill-page`. Результат задачи содержит те же `stats`, что ответ `fill-page`, включая `updatedUrl` — сколько существующих Sku получили новый `url`.
+**410** `API_TASKS_MIGRATED`, kind `skugrs.fill-skus`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId, maxPages? }`. Для air / balun / dojdevik при idle серверный crawl выключен: задача завершается `CLIENT_INGEST_REQUIRED`, состав групп — клиентский `fill-page`. Результат успешной серверной задачи содержит те же `stats`, что ответ `fill-page`, включая `updatedUrl` — сколько существующих Sku получили новый `url`.
 
 ---
 
@@ -151,6 +151,34 @@
 `stats` — те же счётчики, что у `fill-skus`, но только по карточкам этой страницы.
 
 **Ошибки:** 400 (`URL_MISMATCH`, `PAGE_URL_MISMATCH`, `NOT_AIR`, валидация), 404 (группа не найдена), 422 (`PARSE_FAILED` — нет карточек и `hasListingMarkup: false`), 401, 403.
+
+Алиас generic-канала ниже.
+
+---
+
+### GET `/api/skugrs/client/:konkName/pending`
+
+Очередь товарных групп client-ingest (`air` | `balun` | `dojdevik`) с непустым `url`.
+
+**Ответ 200:** как у Air pending (`items[]` с `skugrId`, `title`, `url`, `prodName`).
+
+**Ошибки:** 400 (неподдерживаемый konk), 401, 403.
+
+---
+
+### POST `/api/skugrs/client/:konkName/id/:id/fill-page`
+
+Одна страница листинга. Air — тот же body, что у Air fill-page. Balun/Dojdevik — сервер парсит HTML.
+
+**Body Prom:**
+
+- `sourceUrl` (URL) — совпадает с `skugr.url`
+- `pageUrl` (URL) — та же группа или `.../page_N`
+- `html` (string) — `outerHTML` страницы листинга
+
+**Ответ 200:** `{ stats, nextPageUrl, productsOnPage }`. `nextPageUrl` — следующая страница той же группы после merge query группы, иначе `null`.
+
+**Ошибки:** 400 (`NOT_PROMUA`, `KONK_MISMATCH`, `URL_MISMATCH`, `PAGE_URL_MISMATCH`, валидация), 404, 422 (`PARSE_FAILED`), 401, 403.
 
 ---
 

@@ -30,8 +30,8 @@ export const putAirClientSkuSliceController = async (
       res.status(404).json({ message: result.message });
       return;
     }
-    if (result.code === "PARSE_FAILED") {
-      res.status(422).json({ message: result.message });
+    if (result.code === "PARSE_FAILED" || result.code === "CART_REQUIRED") {
+      res.status(422).json({ message: result.message, code: result.code });
       return;
     }
     res.status(400).json({ message: result.message, code: result.code });

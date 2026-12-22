@@ -28,12 +28,12 @@
 
 ## Связи между модулями
 
-- **sku-slices / skus:** опрос SKU (air, balun, yumi, yumin, sharte, perfect, svbum, dojdevik, partymall); для Air — client-ingestion HTML как канал дозаполнения после abort/`-1` (server compensation для Air выключена).
+- **sku-slices / skus:** опрос SKU (air, balun, yumi, yumin, sharte, perfect, svbum, dojdevik, partymall). При idle Air и Prom company site сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML (+ cart для in-stock Prom). Server compensation для air/balun/dojdevik выключена.
 - **analogs / analog-slices:** удалены из продукта (2026-11-07).
 - **btrade-slices / arts / dels / defs:** остатки sharik через bulk `product_rests` (`actualQuantity` для live, `sliceQuantity` для daily btrade-slice).
-- **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` с сервера не ходит — client-ingest карточек листинга.
+- **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` и Prom listing при `PROMUA_IDLE_MODE` с сервера не ходят — client-ingest.
 - **grabo-skus:** полный обход каталога производителя Grabo (sitemap → категории → карточки) через `browser/grabo`.
-- **slice-compensation:** повторный опрос через stock-утилиты SKU; Air из compensation исключён.
+- **slice-compensation:** повторный опрос через stock-утилиты SKU; air, balun и dojdevik из compensation исключены.
 
 ## Концепции и принятые решения
 
@@ -47,7 +47,7 @@
 
 **Secondary:** client-ingestion в [sku-slices](sku-slices.md) — расширение/браузер открывает first-party страницу, frontend шлёт HTML на backend; тот же парсер. Канал — основной способ дозаполнить хвост после `ORIGIN_BLOCKED` или missing/`-1`, без повторного серверного молотка.
 
-Air **group listing** (наполнение SKU) при выключенном idle идёт через тот же Impit-путь (`fetchPageHtml` + cookie jar + adm.tools ack solver): один origin warm-up, затем страницы листинга с Referer; прокси выключен тем же флагом. Warm-up с `ORIGIN_BLOCKED` прерывает crawl. При `AIR_IDLE_MODE` `getAirGroupPagesProducts` бросает `AirServerIdleError` без сети; refill — [клиентский канал skugrs](../frontend/air-client-skugr-fill.md).
+Air **group listing** (наполнение SKU) при выключенном idle идёт через тот же Impit-путь (`fetchPageHtml` + cookie jar + adm.tools ack solver): один origin warm-up, затем страницы листинга с Referer; прокси выключен тем же флагом. Warm-up с `ORIGIN_BLOCKED` прерывает crawl. При `AIR_IDLE_MODE` `getAirGroupPagesProducts` бросает `AirServerIdleError` без сети; refill — [клиентский scrape](../frontend/client-scrape-compensation.md).
 
 ### Sharik: product_rests через HTTP-прокси
 
@@ -73,7 +73,9 @@ OOS-карточка с `[data-qaid="presence_data"]` «Немає в наявн
 
 CSRF для add: токен из HTML, иначе cookie `csrf_token_company_site` в `x-csrftoken`. Cookies и CSRF живут в origin-сессии; после clamp позиция убирается из корзины.
 
-Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 (кроме 429) сразу даёт `-1/-1`, без GraphQL. HTTP 429 на HTML или GraphQL пробрасывается и обрывает slice / compensation / оставшийся Prom fill.
+При `PROMUA_IDLE_MODE` `getBalunStockData` / `getDojdevikStockData` сразу возвращают `-1/-1` без сети, listing crawl бросает `PromUaServerIdleError`. Client-ingest читает тот же HTML: OOS с ценой → stock `0` без cart; иначе нужен cart outcome с клиента. In-stock без cart сервер отвергает, остаток не выдумывает.
+
+Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 (кроме 429) сразу даёт `-1/-1`, без GraphQL. HTTP 429 на HTML или GraphQL пробрасывается и обрывает slice / compensation / оставшийся Prom fill. Актуально только когда idle выключен.
 
 ### Perfect: остаток без удержания склада
 

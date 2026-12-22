@@ -262,6 +262,38 @@ describe("fillSkugrSkusFromBrowserUtil", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
+  it("throws CLIENT_INGEST_REQUIRED for balun when Prom idle and does not fetch", async () => {
+    const skugr = await Skugr.create({
+      konkName: "balun",
+      prodName: "acme",
+      title: "Balun group",
+      url: "https://balun.com.ua/g",
+      skus: [],
+    });
+
+    await expect(fillSkugrSkusFromBrowserUtil(skugr._id.toString())).rejects.toMatchObject({
+      name: "ServerSkugrFillDisabledError",
+      code: "CLIENT_INGEST_REQUIRED",
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("throws CLIENT_INGEST_REQUIRED for dojdevik when Prom idle and does not fetch", async () => {
+    const skugr = await Skugr.create({
+      konkName: "dojdevik",
+      prodName: "acme",
+      title: "Dojdevik group",
+      url: "https://dojdevik.com.ua/g",
+      skus: [],
+    });
+
+    await expect(fillSkugrSkusFromBrowserUtil(skugr._id.toString())).rejects.toMatchObject({
+      name: "ServerSkugrFillDisabledError",
+      code: "CLIENT_INGEST_REQUIRED",
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it("forwards maxPages to fetch", async () => {
     mockFetch.mockResolvedValue([]);
     const skugr = await Skugr.create({

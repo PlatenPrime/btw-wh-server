@@ -7,6 +7,8 @@ export { getSkuSliceRangeController } from "./get-sku-slice-range/getSkuSliceRan
 export { getPackFlipReviewController } from "./get-pack-flip-review/getPackFlipReviewController.js";
 export { getAirClientPendingController } from "./get-air-client-pending/getAirClientPendingController.js";
 export { putAirClientSkuSliceController } from "./put-air-client-sku-slice/putAirClientSkuSliceController.js";
+export { getClientPendingController } from "./get-client-pending/getClientPendingController.js";
+export { putClientSkuSliceController } from "./put-client-sku-slice/putClientSkuSliceController.js";
 export { runSkugrSlicesTodayController } from "./run-skugr-slices-today/runSkugrSlicesTodayController.js";
 export { postSkuSlicePostCorrectionsController } from "./post-sku-slice-post-corrections/postSkuSlicePostCorrectionsController.js";
 export { discoverBandSpikeController } from "./discover-band-spike/discoverBandSpikeController.js";

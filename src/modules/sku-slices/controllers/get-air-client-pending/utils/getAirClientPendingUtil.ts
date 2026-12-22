@@ -6,6 +6,8 @@ import { AIR_CLIENT_SLICE_KONK } from "../../../constants/airClientSlice.js";
 import { loadSlicedSkusForKonk } from "../../../utils/loadSlicedSkusForKonk.js";
 import { filterSlicedSkusForRotation } from "../../../utils/filterSlicedSkusForRotation.js";
 import { loadDayPointsForProductIds } from "../../../utils/skuSliceMonthStore.js";
+import { normalizeCompetitorName } from "../../../../slices/config/excludedCompetitors.js";
+import { isClientSliceIngestKonk } from "../../../../slices/config/clientIngestKonks.js";
 
 export type AirClientPendingItem = {
   skuId: string;
@@ -32,19 +34,23 @@ function isPendingSliceItem(item: ISkuSliceDataItem | undefined): boolean {
 }
 
 /**
- * Air SKU из sliced-групп, у которых в открытом срезе нет записи
- * или stock/price содержат sentinel -1.
- * Ключ дня — `toOpenKyivSliceDate`: с 20:00 Киев это следующий календарный день.
+ * SKU client-ingest konk из sliced-групп без валидной точки открытого среза.
  */
-export async function getAirClientPendingUtil(
+export async function getClientPendingUtil(
+  konkName: string,
   now: Date = new Date(),
 ): Promise<AirClientPendingResult> {
+  const normalized = normalizeCompetitorName(konkName);
+  if (!isClientSliceIngestKonk(normalized)) {
+    throw new Error(`Unsupported client ingest konk: ${konkName}`);
+  }
+
   const sliceDate = toOpenKyivSliceDate(now);
-  const allSkus = await loadSlicedSkusForKonk(AIR_CLIENT_SLICE_KONK, "_id productId title url");
-  const { skus, rotation } = filterSlicedSkusForRotation(allSkus, sliceDate, AIR_CLIENT_SLICE_KONK);
+  const allSkus = await loadSlicedSkusForKonk(normalized, "_id productId title url");
+  const { skus, rotation } = filterSlicedSkusForRotation(allSkus, sliceDate, normalized);
 
   const productIds = skus.map((s) => (s.productId ?? "").trim()).filter(Boolean);
-  const data = await loadDayPointsForProductIds(AIR_CLIENT_SLICE_KONK, productIds, sliceDate);
+  const data = await loadDayPointsForProductIds(normalized, productIds, sliceDate);
 
   const items: AirClientPendingItem[] = [];
 
@@ -63,7 +69,7 @@ export async function getAirClientPendingUtil(
     });
   }
 
-  const rotationInfo = rotation ?? resolveSliceRotationInfo(AIR_CLIENT_SLICE_KONK, sliceDate);
+  const rotationInfo = rotation ?? resolveSliceRotationInfo(normalized, sliceDate);
 
   return {
     date: sliceDate,
@@ -76,4 +82,14 @@ export async function getAirClientPendingUtil(
         }
       : null,
   };
+}
+
+/**
+ * Air SKU из sliced-групп, у которых в открытом срезе нет записи
+ * или stock/price содержат sentinel -1.
+ */
+export async function getAirClientPendingUtil(
+  now: Date = new Date(),
+): Promise<AirClientPendingResult> {
+  return getClientPendingUtil(AIR_CLIENT_SLICE_KONK, now);
 }

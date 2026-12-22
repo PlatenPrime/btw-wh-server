@@ -20,10 +20,10 @@ export function getExcludedCompetitorSet(sliceType: SliceType): Set<string> {
 
 /**
  * Доп. исключения только для компенсации (основной cron срезов не смотрит сюда).
- * Air: Cloudflare 520 — повторный серверный опрос бессмысленен; хвост через client-ingest.
+ * Air / Balun / Dojdevik: серверный idle, хвост через client-ingest.
  */
 export const compensationExcludedCompetitors: ExcludedCompetitorsConfig = {
-  skuSlices: ["air"],
+  skuSlices: ["air", "balun", "dojdevik"],
 };
 
 /** Union cron-исключений и compensation-only списка. */

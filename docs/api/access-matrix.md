@@ -370,20 +370,22 @@
 
 ## `/api/skugrs`
 
-| Метод  | Путь                           | Аутентификация | Доступ  |
-| ------ | ------------------------------ | -------------- | ------- |
-| GET    | `/`                            | JWT            | ≥ ADMIN |
-| GET    | `/id/:id`                      | JWT            | ≥ ADMIN |
-| GET    | `/client/air/pending`          | JWT            | ≥ ADMIN |
-| POST   | `/client/air/id/:id/fill-page` | JWT            | ≥ ADMIN |
-| POST   | `/`                            | JWT            | ≥ ADMIN |
-| POST   | `/id/:id/fill-skus`            | JWT            | ≥ ADMIN |
-| POST   | `/set-is-sliced`               | JWT            | ≥ ADMIN |
-| POST   | `/purge-promoted-from-newsku`  | JWT            | ≥ ADMIN |
-| PATCH  | `/id/:id`                      | JWT            | ≥ ADMIN |
-| POST   | `/id/:id/clear-skus`           | JWT            | ≥ ADMIN |
-| DELETE | `/id/:id/with-skus`            | JWT            | ≥ PRIME |
-| DELETE | `/id/:id`                      | JWT            | ≥ PRIME |
+| Метод  | Путь                                 | Аутентификация | Доступ  |
+| ------ | ------------------------------------ | -------------- | ------- |
+| GET    | `/`                                  | JWT            | ≥ ADMIN |
+| GET    | `/id/:id`                            | JWT            | ≥ ADMIN |
+| GET    | `/client/air/pending`                | JWT            | ≥ ADMIN |
+| POST   | `/client/air/id/:id/fill-page`       | JWT            | ≥ ADMIN |
+| GET    | `/client/:konkName/pending`          | JWT            | ≥ ADMIN |
+| POST   | `/client/:konkName/id/:id/fill-page` | JWT            | ≥ ADMIN |
+| POST   | `/`                                  | JWT            | ≥ ADMIN |
+| POST   | `/id/:id/fill-skus`                  | JWT            | ≥ ADMIN |
+| POST   | `/set-is-sliced`                     | JWT            | ≥ ADMIN |
+| POST   | `/purge-promoted-from-newsku`        | JWT            | ≥ ADMIN |
+| PATCH  | `/id/:id`                            | JWT            | ≥ ADMIN |
+| POST   | `/id/:id/clear-skus`                 | JWT            | ≥ ADMIN |
+| DELETE | `/id/:id/with-skus`                  | JWT            | ≥ PRIME |
+| DELETE | `/id/:id`                            | JWT            | ≥ PRIME |
 
 ---
 
@@ -394,6 +396,8 @@
 | GET   | `/`                                  | JWT            | ≥ ADMIN                                               |
 | GET   | `/client/air/pending`                | JWT            | ≥ ADMIN                                               |
 | PUT   | `/client/air/sku/:skuId`             | JWT            | ≥ ADMIN                                               |
+| GET   | `/client/:konkName/pending`          | JWT            | ≥ ADMIN                                               |
+| PUT   | `/client/:konkName/sku/:skuId`       | JWT            | ≥ ADMIN                                               |
 | GET   | `/pack-flips`                        | JWT            | ≥ ADMIN                                               |
 | POST  | `/band-spike/discover`               | JWT            | ≥ ADMIN                                               |
 | POST  | `/stock-bands/:bandId/discover`      | JWT            | ≥ ADMIN                                               |

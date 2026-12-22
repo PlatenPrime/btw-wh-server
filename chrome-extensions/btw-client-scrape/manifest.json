@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "BTW Client Scrape",
+  "version": "1.0.0",
+  "description": "Клиентский scrape Air, Balun и Dojdevik: компенсация срезов и refill групп.",
+  "permissions": ["storage", "tabs", "webRequest"],
+  "host_permissions": [
+    "https://airballoons.com.ua/*",
+    "https://balun.com.ua/*",
+    "https://dojdevik.com.ua/*",
+    "http://localhost:3232/*",
+    "http://127.0.0.1:3232/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "BTW Client Scrape",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://airballoons.com.ua/*"],
+      "js": ["contentAir.js"],
+      "type": "module",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://balun.com.ua/*", "https://dojdevik.com.ua/*"],
+      "js": ["contentProm.js"],
+      "type": "module",
+      "run_at": "document_idle"
+    }
+  ]
+}

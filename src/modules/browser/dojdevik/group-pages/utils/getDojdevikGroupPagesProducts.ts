@@ -8,6 +8,8 @@ import {
 } from "../../../group-pages/utils/crawlHtmlGroupListingPages.js";
 import { parsePromUaGroupListingProducts } from "../../../group-pages/utils/parsePromUaGroupListingProducts.js";
 import { fetchPromUaListingHtml } from "../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
+import { PROMUA_IDLE_MODE } from "../../../promua/promuaIdleMode.js";
+import { PromUaServerIdleError } from "../../../promua/promuaServerIdleError.js";
 import {
   getDojdevikGroupPagesProductsSchema,
   type GetDojdevikGroupPagesProductsInput,
@@ -30,6 +32,10 @@ function parseProductsFromPage(
 export async function getDojdevikGroupPagesProducts(
   input: GetDojdevikGroupPagesProductsInput,
 ): Promise<DojdevikGroupPageProduct[]> {
+  if (PROMUA_IDLE_MODE) {
+    throw new PromUaServerIdleError();
+  }
+
   const parseResult = getDojdevikGroupPagesProductsSchema.safeParse(input);
   if (!parseResult.success) {
     throw new Error(parseResult.error.message);

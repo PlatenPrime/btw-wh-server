@@ -8,6 +8,8 @@ import {
   PROMUA_CART_REMOVE_QUANTITY,
 } from "../../../promua/cart/promUaCartGraphqlQueries.js";
 
+vi.mock("../../../promua/promuaIdleMode.js", () => ({ PROMUA_IDLE_MODE: false }));
+
 vi.mock("../../../promua/http/createPromUaImpitClient.js", async () => {
   const actual = await vi.importActual<
     typeof import("../../../promua/http/createPromUaImpitClient.js")

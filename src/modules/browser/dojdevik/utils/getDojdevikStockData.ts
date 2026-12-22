@@ -9,6 +9,7 @@ import type { DojdevikProductInfo } from "./dojdevik-product-types/dojdevikProdu
 import { DOJDEVIK_NEGATIVE_OUTCOME } from "./dojdevik-product-types/dojdevikProductInfo.js";
 import { extractDojdevikPackCount } from "./extract-dojdevik-pack-count/extractDojdevikPackCount.js";
 import { normalizeDojdevikOutcome } from "./dojdevik-normalize-outcome/normalizeDojdevikOutcome.js";
+import { PROMUA_IDLE_MODE } from "../../promua/promuaIdleMode.js";
 
 export type { DojdevikProductInfo } from "./dojdevik-product-types/dojdevikProductInfo.js";
 
@@ -28,6 +29,10 @@ type DojdevikHtmlContext = {
  * Негативный исход — `{ stock: -1, price: -1 }`.
  */
 export async function getDojdevikStockData(link: string): Promise<DojdevikProductInfo> {
+  if (PROMUA_IDLE_MODE) {
+    return DOJDEVIK_NEGATIVE_OUTCOME;
+  }
+
   if (!link || typeof link !== "string") {
     throw new Error("Link is required and must be a string");
   }

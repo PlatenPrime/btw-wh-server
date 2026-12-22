@@ -175,6 +175,36 @@ describe("startFillSkugrSkusCron", () => {
     expect(sendCronAnalyticsReport).toHaveBeenCalledWith("skugr report");
   });
 
+  it("skips balun and dojdevik groups when Prom server fill is disabled", async () => {
+    vi.mocked(isServerSkugrFillDisabled).mockImplementation((konkName: string) => {
+      const normalized = konkName.trim().toLowerCase();
+      return normalized === "balun" || normalized === "dojdevik";
+    });
+
+    const groups = [
+      { _id: { toString: () => "g1" }, konkName: "balun" },
+      { _id: { toString: () => "g2" }, konkName: "dojdevik" },
+      { _id: { toString: () => "g3" }, konkName: "perfect" },
+    ];
+    const exec = vi.fn().mockResolvedValue(groups);
+    const lean = vi.fn().mockReturnValue({ exec });
+    const select = vi.fn().mockReturnValue({ lean });
+    vi.mocked(Skugr.find).mockReturnValue({ select } as never);
+
+    vi.mocked(fillSkugrSkusFromBrowserUtil).mockResolvedValue({
+      skugr: {} as never,
+      stats: { created: 2 } as never,
+    });
+
+    startFillSkugrSkusCron();
+    if (cronCallback) {
+      await cronCallback();
+    }
+
+    expect(fillSkugrSkusFromBrowserUtil).toHaveBeenCalledTimes(1);
+    expect(fillSkugrSkusFromBrowserUtil).toHaveBeenCalledWith("g3");
+  });
+
   it("skips remaining Prom groups after 429 and still fills others", async () => {
     const groups = [
       { _id: { toString: () => "g1" }, konkName: "balun" },

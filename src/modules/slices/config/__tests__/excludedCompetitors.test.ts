@@ -31,8 +31,10 @@ describe("getExcludedCompetitorSet", () => {
 });
 
 describe("getCompensationExcludedCompetitorSet", () => {
-  it("skuSlices unions yumi (cron) and air (compensation-only)", () => {
-    expect(getCompensationExcludedCompetitorSet("skuSlices")).toEqual(new Set(["yumi", "air"]));
+  it("skuSlices unions yumi (cron) and idle client-ingest konks", () => {
+    expect(getCompensationExcludedCompetitorSet("skuSlices")).toEqual(
+      new Set(["yumi", "air", "balun", "dojdevik"]),
+    );
     expect(getExcludedCompetitorSet("skuSlices").has("air")).toBe(false);
   });
 

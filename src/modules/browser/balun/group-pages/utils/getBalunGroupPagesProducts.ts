@@ -8,6 +8,8 @@ import {
 import { getGroupPagesThrottleDelayMs } from "../../../group-pages/config/groupPagesThrottle.js";
 import { parsePromUaGroupListingProducts } from "../../../group-pages/utils/parsePromUaGroupListingProducts.js";
 import { fetchPromUaListingHtml } from "../../../promua/fetch-promua-listing-html/fetchPromUaListingHtml.js";
+import { PROMUA_IDLE_MODE } from "../../../promua/promuaIdleMode.js";
+import { PromUaServerIdleError } from "../../../promua/promuaServerIdleError.js";
 import {
   getBalunGroupPagesProductsSchema,
   type GetBalunGroupPagesProductsInput,
@@ -30,6 +32,10 @@ function parseProductsFromPage(
 export async function getBalunGroupPagesProducts(
   input: GetBalunGroupPagesProductsInput,
 ): Promise<BalunGroupPageProduct[]> {
+  if (PROMUA_IDLE_MODE) {
+    throw new PromUaServerIdleError();
+  }
+
   const parseResult = getBalunGroupPagesProductsSchema.safeParse(input);
   if (!parseResult.success) {
     throw new Error(parseResult.error.message);

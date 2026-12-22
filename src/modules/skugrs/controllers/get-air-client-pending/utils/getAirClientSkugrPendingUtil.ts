@@ -1,5 +1,7 @@
 import { AIR_CLIENT_SKUGR_KONK } from "../../../constants/airClientSkugrFill.js";
 import { Skugr } from "../../../models/Skugr.js";
+import { isClientSkugrFillKonk } from "../../../../slices/config/clientIngestKonks.js";
+import { normalizeCompetitorName } from "../../../../slices/config/excludedCompetitors.js";
 
 export type AirClientSkugrPendingItem = {
   skugrId: string;
@@ -13,11 +15,18 @@ export type AirClientSkugrPendingResult = {
 };
 
 /**
- * Все Air товарные группы с непустым url — очередь client refill.
+ * Товарные группы client-ingest konk с непустым url — очередь client refill.
  */
-export async function getAirClientSkugrPendingUtil(): Promise<AirClientSkugrPendingResult> {
+export async function getClientSkugrPendingUtil(
+  konkName: string,
+): Promise<AirClientSkugrPendingResult> {
+  const normalized = normalizeCompetitorName(konkName);
+  if (!isClientSkugrFillKonk(normalized)) {
+    throw new Error(`Unsupported client fill konk: ${konkName}`);
+  }
+
   const rows = await Skugr.find({
-    konkName: { $regex: new RegExp(`^${AIR_CLIENT_SKUGR_KONK}$`, "i") },
+    konkName: { $regex: new RegExp(`^${normalized}$`, "i") },
   })
     .select("_id title url prodName")
     .lean()
@@ -38,4 +47,11 @@ export async function getAirClientSkugrPendingUtil(): Promise<AirClientSkugrPend
   }
 
   return { items };
+}
+
+/**
+ * Все Air товарные группы с непустым url — очередь client refill.
+ */
+export async function getAirClientSkugrPendingUtil(): Promise<AirClientSkugrPendingResult> {
+  return getClientSkugrPendingUtil(AIR_CLIENT_SKUGR_KONK);
 }
