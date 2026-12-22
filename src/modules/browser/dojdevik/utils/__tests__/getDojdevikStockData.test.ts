@@ -8,11 +8,18 @@ import {
   ADD_PRODUCT_TO_CART_QUERY,
   CART_CHANGE_PRODUCT_QUANTITY_QUERY,
   PROMUA_CART_PROBE_QUANTITY,
+  PROMUA_CART_REMOVE_QUANTITY,
 } from "../../../promua/cart/promUaCartGraphqlQueries.js";
 
-vi.mock("../../../promua/http/createPromUaImpitClient.js", () => ({
-  createPromUaImpitClient: vi.fn(),
-}));
+vi.mock("../../../promua/http/createPromUaImpitClient.js", async () => {
+  const actual = await vi.importActual<
+    typeof import("../../../promua/http/createPromUaImpitClient.js")
+  >("../../../promua/http/createPromUaImpitClient.js");
+  return {
+    ...actual,
+    createPromUaImpitClient: vi.fn(),
+  };
+});
 
 vi.mock("../../../utils/browserRequest.js", () => ({
   logBrowserError: vi.fn(),
@@ -44,6 +51,12 @@ const ADD_SUCCESS = {
         },
       },
     },
+  },
+};
+
+const CHANGE_REMOVED = {
+  data: {
+    cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
   },
 };
 
@@ -117,7 +130,8 @@ describe("getDojdevikStockData", () => {
     mockGet.mockResolvedValueOnce(htmlOk(skuPageHtml, "csrf_token_company_site=cookie-csrf"));
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED))
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     const result = await getDojdevikStockData(PRODUCT_URL);
 
@@ -157,6 +171,20 @@ describe("getDojdevikStockData", () => {
           cartId: CART_ID,
           source: "COMPANY_SITE",
         },
+      }),
+      expect.anything(),
+    );
+    expect(mockPost).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining("operation_name=CartChangeProductQuantity"),
+      expect.objectContaining({
+        operationName: "CartChangeProductQuantity",
+        variables: expect.objectContaining({
+          payload: expect.objectContaining({
+            productId: PRODUCT_ID,
+            quantity: PROMUA_CART_REMOVE_QUANTITY,
+          }),
+        }),
       }),
       expect.anything(),
     );
@@ -208,13 +236,16 @@ describe("getDojdevikStockData", () => {
 
   it("returns -1 when change qty is accepted without clamp", async () => {
     mockGet.mockResolvedValueOnce(htmlOk(skuPageHtml));
-    mockPost.mockResolvedValueOnce(postOk(ADD_SUCCESS)).mockResolvedValueOnce(
-      postOk({
-        data: {
-          cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
-        },
-      }),
-    );
+    mockPost
+      .mockResolvedValueOnce(postOk(ADD_SUCCESS))
+      .mockResolvedValueOnce(
+        postOk({
+          data: {
+            cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await expect(getDojdevikStockData(PRODUCT_URL)).resolves.toEqual({
       stock: -1,
@@ -234,7 +265,8 @@ describe("getDojdevikStockData", () => {
     mockGet.mockResolvedValueOnce(htmlOk("<html>product without price</html>"));
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED))
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await expect(getDojdevikStockData(PRODUCT_URL)).resolves.toEqual({
       stock: 35,

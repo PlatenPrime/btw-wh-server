@@ -1,5 +1,6 @@
 import { BROWSER_REQUEST_TIMEOUT_MS } from "../../utils/browserRequest.js";
 import { createFreshImpitClient } from "../../utils/impitGet.js";
+import { isPromUaRateLimitedError } from "../promua-rate-limited-error/promUaRateLimitedError.js";
 import { wrapPromUaHttpClient } from "../wrap-promua-http-client/wrapPromUaHttpClient.js";
 
 export type PromUaHttpResponse = {
@@ -20,10 +21,29 @@ export type PromUaHttpClient = {
 export type PromUaHttpClientFactory = () => Promise<PromUaHttpClient>;
 
 let testFactory: PromUaHttpClientFactory | null = null;
+const clientCache = new Map<string, Promise<PromUaHttpClient>>();
 
 /** Подмена HTTP-клиента Prom.ua в тестах. `null` — вернуть Impit. */
 export function setPromUaHttpClientFactoryForTests(factory: PromUaHttpClientFactory | null): void {
   testFactory = factory;
+  clientCache.clear();
+}
+
+/** Сброс кэша Impit-сессий Prom. Без origin — все витрины. */
+export function resetPromUaImpitClientCache(origin?: string): void {
+  if (origin === undefined) {
+    clientCache.clear();
+    return;
+  }
+  clientCache.delete(normalizePromUaOrigin(origin));
+}
+
+export function normalizePromUaOrigin(origin: string): string {
+  try {
+    return new URL(origin).origin;
+  } catch {
+    return origin.replace(/\/$/, "");
+  }
 }
 
 function parseMaybeJson(raw: string): unknown {
@@ -72,11 +92,56 @@ async function createNativePromUaImpitClient(): Promise<PromUaHttpClient> {
   };
 }
 
+function wrapAndDropOnRateLimit(origin: string, client: PromUaHttpClient): PromUaHttpClient {
+  const wrapped = wrapPromUaHttpClient(client);
+  const dropIfRateLimited = (error: unknown): never => {
+    if (isPromUaRateLimitedError(error)) {
+      resetPromUaImpitClientCache(origin);
+    }
+    throw error;
+  };
+
+  return {
+    get: async (url) => {
+      try {
+        return await wrapped.get(url);
+      } catch (error) {
+        return dropIfRateLimited(error);
+      }
+    },
+    post: async (url, jsonBody, headers) => {
+      try {
+        return await wrapped.post(url, jsonBody, headers);
+      } catch (error) {
+        return dropIfRateLimited(error);
+      }
+    },
+  };
+}
+
+async function createAndWrapPromUaClient(origin: string): Promise<PromUaHttpClient> {
+  const client = testFactory ? await testFactory() : await createNativePromUaImpitClient();
+  return wrapAndDropOnRateLimit(origin, client);
+}
+
 /**
- * Эфемерный Impit-клиент для Prom company site: Chrome TLS, свой cookie jar, без HTTP-proxy.
+ * Impit-клиент Prom company site: Chrome TLS, свой cookie jar, без HTTP-proxy.
+ * Сессия кэшируется по origin, чтобы карточки одной витрины не плодили новые jar.
  * `SHARIK_HTTP_PROXY_URL` сюда не передаётся.
  */
-export async function createPromUaImpitClient(): Promise<PromUaHttpClient> {
-  const client = testFactory ? await testFactory() : await createNativePromUaImpitClient();
-  return wrapPromUaHttpClient(client);
+export async function createPromUaImpitClient(origin: string): Promise<PromUaHttpClient> {
+  const key = normalizePromUaOrigin(origin);
+  const cached = clientCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  const pending = createAndWrapPromUaClient(key);
+  clientCache.set(key, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    clientCache.delete(key);
+    throw error;
+  }
 }

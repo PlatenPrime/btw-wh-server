@@ -5,11 +5,18 @@ import {
   ADD_PRODUCT_TO_CART_QUERY,
   CART_CHANGE_PRODUCT_QUANTITY_QUERY,
   PROMUA_CART_PROBE_QUANTITY,
+  PROMUA_CART_REMOVE_QUANTITY,
 } from "../../../promua/cart/promUaCartGraphqlQueries.js";
 
-vi.mock("../../../promua/http/createPromUaImpitClient.js", () => ({
-  createPromUaImpitClient: vi.fn(),
-}));
+vi.mock("../../../promua/http/createPromUaImpitClient.js", async () => {
+  const actual = await vi.importActual<
+    typeof import("../../../promua/http/createPromUaImpitClient.js")
+  >("../../../promua/http/createPromUaImpitClient.js");
+  return {
+    ...actual,
+    createPromUaImpitClient: vi.fn(),
+  };
+});
 
 vi.mock("../../../utils/browserRequest.js", () => ({
   logBrowserError: vi.fn(),
@@ -42,6 +49,12 @@ const ADD_SUCCESS = {
         },
       },
     },
+  },
+};
+
+const CHANGE_REMOVED = {
+  data: {
+    cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
   },
 };
 
@@ -123,7 +136,8 @@ describe("getBalunStockData", () => {
     mockGet.mockResolvedValueOnce(htmlOk(HTML_WITH_PRICE, "csrf_token_company_site=cookie-csrf"));
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED))
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     const result = await getBalunStockData(PRODUCT_URL);
 
@@ -166,6 +180,20 @@ describe("getBalunStockData", () => {
       }),
       expect.anything(),
     );
+    expect(mockPost).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining("operation_name=CartChangeProductQuantity"),
+      expect.objectContaining({
+        operationName: "CartChangeProductQuantity",
+        variables: expect.objectContaining({
+          payload: expect.objectContaining({
+            productId: PRODUCT_ID,
+            quantity: PROMUA_CART_REMOVE_QUANTITY,
+          }),
+        }),
+      }),
+      expect.anything(),
+    );
   });
 
   it("prefers HTML csrf token over cookie", async () => {
@@ -177,7 +205,8 @@ describe("getBalunStockData", () => {
     );
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED))
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await getBalunStockData(PRODUCT_URL);
 
@@ -190,7 +219,8 @@ describe("getBalunStockData", () => {
     mockGet.mockResolvedValueOnce(htmlOk("<html>product</html>"));
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED))
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await expect(getBalunStockData(PRODUCT_URL)).resolves.toEqual({
       stock: 371,
@@ -293,13 +323,16 @@ describe("getBalunStockData", () => {
 
   it("returns -1 when change qty is accepted without clamp", async () => {
     mockGet.mockResolvedValueOnce(htmlOk(HTML_WITH_PRICE));
-    mockPost.mockResolvedValueOnce(postOk(ADD_SUCCESS)).mockResolvedValueOnce(
-      postOk({
-        data: {
-          cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
-        },
-      }),
-    );
+    mockPost
+      .mockResolvedValueOnce(postOk(ADD_SUCCESS))
+      .mockResolvedValueOnce(
+        postOk({
+          data: {
+            cartChangeProductQuantity: { __typename: "RequestedQuantitySet" },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await expect(getBalunStockData(PRODUCT_URL)).resolves.toEqual({
       stock: -1,
@@ -321,7 +354,8 @@ describe("getBalunStockData", () => {
     mockGet.mockResolvedValueOnce(htmlOk(HTML_WITH_PRICE));
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce({ status: 500, body: {}, cookieHeader: "" });
+      .mockResolvedValueOnce({ status: 500, body: {}, cookieHeader: "" })
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await expect(getBalunStockData(PRODUCT_URL)).resolves.toEqual({
       stock: -1,
@@ -352,7 +386,8 @@ describe("getBalunStockData", () => {
             },
           },
         }),
-      );
+      )
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await expect(getBalunStockData(PRODUCT_URL)).resolves.toEqual({
       stock: -1,
@@ -372,7 +407,8 @@ describe("getBalunStockData", () => {
     mockGet.mockResolvedValueOnce(htmlOk(HTML_WITH_PRICE, "cid=1"));
     mockPost
       .mockResolvedValueOnce(postOk(ADD_SUCCESS))
-      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED));
+      .mockResolvedValueOnce(postOk(CHANGE_RECALCULATED))
+      .mockResolvedValueOnce(postOk(CHANGE_REMOVED));
 
     await getBalunStockData(PRODUCT_URL);
 

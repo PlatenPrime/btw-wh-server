@@ -3,11 +3,16 @@ import {
   ADD_PRODUCT_TO_CART_QUERY,
   CART_CHANGE_PRODUCT_QUANTITY_QUERY,
   PROMUA_CART_PROBE_QUANTITY,
+  PROMUA_CART_REMOVE_QUANTITY,
 } from "../promUaCartGraphqlQueries.js";
 
 describe("promUaCartGraphqlQueries", () => {
   it("exposes clamp probe quantity of 10 billion", () => {
     expect(PROMUA_CART_PROBE_QUANTITY).toBe(10_000_000_000);
+  });
+
+  it("uses quantity 0 to drop a cart line", () => {
+    expect(PROMUA_CART_REMOVE_QUANTITY).toBe(0);
   });
 
   it("keeps AddProductToCart union fields", () => {

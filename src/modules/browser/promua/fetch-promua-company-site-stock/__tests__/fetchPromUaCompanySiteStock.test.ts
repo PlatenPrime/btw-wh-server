@@ -8,6 +8,7 @@ import {
   ADD_PRODUCT_TO_CART_QUERY,
   CART_CHANGE_PRODUCT_QUANTITY_QUERY,
   PROMUA_CART_PROBE_QUANTITY,
+  PROMUA_CART_REMOVE_QUANTITY,
 } from "../../cart/promUaCartGraphqlQueries.js";
 import { resetPromUaStockFailureLogForTests } from "../../log-promua-stock-failure/logPromUaStockFailure.js";
 import { PromUaRateLimitedError } from "../../promua-rate-limited-error/promUaRateLimitedError.js";
@@ -75,6 +76,14 @@ const CHANGE_RECALCULATED = {
   },
 };
 
+const CHANGE_REMOVED = {
+  data: {
+    cartChangeProductQuantity: {
+      __typename: "RequestedQuantitySet",
+    },
+  },
+};
+
 function baseParams(
   overrides: Partial<Parameters<typeof fetchPromUaCompanySiteStock<Ctx, typeof NEGATIVE>>[0]> = {},
 ) {
@@ -119,6 +128,23 @@ describe("fetchPromUaCompanySiteStock", () => {
     );
     expect(result).toEqual(NEGATIVE);
     expect(createPromUaImpitClient).not.toHaveBeenCalled();
+  });
+
+  it("reuses the origin session client for stock GET", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost.mockResolvedValue({
+      status: 200,
+      body: {
+        data: {
+          cartAddProduct: {
+            __typename: "ProductNotOrderableError",
+          },
+        },
+      },
+      cookieHeader: "",
+    });
+    await fetchPromUaCompanySiteStock(baseParams());
+    expect(createPromUaImpitClient).toHaveBeenCalledWith(ORIGIN);
   });
 
   it("returns negative when HTML GET is 4xx", async () => {
@@ -226,11 +252,16 @@ describe("fetchPromUaCompanySiteStock", () => {
         status: 200,
         body: CHANGE_RECALCULATED,
         cookieHeader: "",
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: CHANGE_REMOVED,
+        cookieHeader: "",
       });
 
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual({ stock: 42, price: 1.5 });
-    expect(mockPost).toHaveBeenCalledTimes(2);
+    expect(mockPost).toHaveBeenCalledTimes(3);
     expect(mockPost.mock.calls[0][1]).toEqual(
       expect.objectContaining({
         operationName: "AddProductToCart",
@@ -248,6 +279,17 @@ describe("fetchPromUaCompanySiteStock", () => {
         }),
       }),
     );
+    expect(mockPost.mock.calls[2][1]).toEqual(
+      expect.objectContaining({
+        operationName: "CartChangeProductQuantity",
+        query: CART_CHANGE_PRODUCT_QUANTITY_QUERY,
+        variables: expect.objectContaining({
+          payload: expect.objectContaining({
+            quantity: PROMUA_CART_REMOVE_QUANTITY,
+          }),
+        }),
+      }),
+    );
   });
 
   it("falls back to GraphQL price when HTML price is missing", async () => {
@@ -261,6 +303,11 @@ describe("fetchPromUaCompanySiteStock", () => {
       .mockResolvedValueOnce({
         status: 200,
         body: CHANGE_RECALCULATED,
+        cookieHeader: "",
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: CHANGE_REMOVED,
         cookieHeader: "",
       });
 
@@ -302,9 +349,11 @@ describe("fetchPromUaCompanySiteStock", () => {
     mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
     mockPost
       .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
-      .mockResolvedValueOnce({ status: 500, body: {}, cookieHeader: "" });
+      .mockResolvedValueOnce({ status: 500, body: {}, cookieHeader: "" })
+      .mockResolvedValueOnce({ status: 200, body: CHANGE_REMOVED, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
+    expect(mockPost).toHaveBeenCalledTimes(3);
   });
 
   it("throws when change GraphQL is 429", async () => {
@@ -325,9 +374,11 @@ describe("fetchPromUaCompanySiteStock", () => {
         status: 200,
         body: { data: { cartChangeProductQuantity: { __typename: "RequestedQuantitySet" } } },
         cookieHeader: "",
-      });
+      })
+      .mockResolvedValueOnce({ status: 200, body: CHANGE_REMOVED, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
+    expect(mockPost).toHaveBeenCalledTimes(3);
   });
 
   it("returns negative when OOS GraphQL has no HTML price", async () => {
@@ -370,7 +421,8 @@ describe("fetchPromUaCompanySiteStock", () => {
           },
         },
         cookieHeader: "",
-      });
+      })
+      .mockResolvedValueOnce({ status: 200, body: CHANGE_REMOVED, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(
       baseParams({ parseHtmlContext: () => ({ htmlPrice: undefined }) }),
     );
@@ -393,7 +445,8 @@ describe("fetchPromUaCompanySiteStock", () => {
           },
         },
         cookieHeader: "",
-      });
+      })
+      .mockResolvedValueOnce({ status: 200, body: CHANGE_REMOVED, cookieHeader: "" });
     const result = await fetchPromUaCompanySiteStock(
       baseParams({ parseHtmlContext: () => ({ htmlPrice: undefined }) }),
     );
@@ -410,5 +463,36 @@ describe("fetchPromUaCompanySiteStock", () => {
     mockGet.mockRejectedValue("boom");
     const result = await fetchPromUaCompanySiteStock(baseParams());
     expect(result).toEqual(NEGATIVE);
+  });
+
+  it("keeps successful stock when cart cleanup fails", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
+      .mockResolvedValueOnce({ status: 200, body: CHANGE_RECALCULATED, cookieHeader: "" })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: {
+          data: {
+            cartChangeProductQuantity: { __typename: "RequestedQuantityInvalidQuantityError" },
+          },
+        },
+        cookieHeader: "",
+      });
+
+    const result = await fetchPromUaCompanySiteStock(baseParams());
+    expect(result).toEqual({ stock: 42, price: 1.5 });
+    expect(mockPost).toHaveBeenCalledTimes(3);
+  });
+
+  it("throws when cart cleanup GraphQL is 429", async () => {
+    mockGet.mockResolvedValue({ status: 200, body: "<html>ok</html>", cookieHeader: "" });
+    mockPost
+      .mockResolvedValueOnce({ status: 200, body: ADD_SUCCESS, cookieHeader: "" })
+      .mockResolvedValueOnce({ status: 200, body: CHANGE_RECALCULATED, cookieHeader: "" })
+      .mockResolvedValueOnce({ status: 429, body: {}, cookieHeader: "" });
+    await expect(fetchPromUaCompanySiteStock(baseParams())).rejects.toBeInstanceOf(
+      PromUaRateLimitedError,
+    );
   });
 });

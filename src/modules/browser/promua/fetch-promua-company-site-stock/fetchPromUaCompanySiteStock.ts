@@ -9,9 +9,14 @@ import {
   parsePromUaChangeQuantityResponse,
 } from "../cart/parsePromUaCartGraphql.js";
 import { postPromUaGraphql } from "../cart/postPromUaGraphql.js";
+import { removePromUaCartItem } from "../cart/removePromUaCartItem.js";
 import { extractPromUaCsrfToken } from "../extract-promua-csrf-token/extractPromUaCsrfToken.js";
 import { extractPromUaProductId } from "../extract-promua-product-id/extractPromUaProductId.js";
-import { createPromUaImpitClient, type PromUaHttpClient } from "../http/createPromUaImpitClient.js";
+import {
+  createPromUaImpitClient,
+  resetPromUaImpitClientCache,
+  type PromUaHttpClient,
+} from "../http/createPromUaImpitClient.js";
 import { isPromUaHtmlOutOfStock } from "../is-promua-html-out-of-stock/isPromUaHtmlOutOfStock.js";
 import { logPromUaStockFailure } from "../log-promua-stock-failure/logPromUaStockFailure.js";
 import { isPromUaRateLimitedError } from "../promua-rate-limited-error/promUaRateLimitedError.js";
@@ -55,6 +60,29 @@ function failNegative<TOutcome>(
   return negativeOutcome;
 }
 
+async function cleanupPromUaCartItem(input: {
+  client: PromUaHttpClient;
+  origin: string;
+  productUrl: string;
+  productId: string;
+  cartId: string;
+  cookieHeader: string;
+  csrfToken?: string;
+  failCtx: FailCtx;
+}): Promise<void> {
+  const removed = await removePromUaCartItem(input);
+  if (removed.ok) {
+    return;
+  }
+  resetPromUaImpitClientCache(input.origin);
+  logPromUaStockFailure({
+    ...input.failCtx,
+    reason: removed.reason,
+    httpStatus: removed.httpStatus,
+    graphqlTypename: removed.graphqlTypename,
+  });
+}
+
 async function probePromUaCartQuantity(input: {
   client: PromUaHttpClient;
   origin: string;
@@ -62,6 +90,7 @@ async function probePromUaCartQuantity(input: {
   productId: string;
   cookieHeader: string;
   csrfToken?: string;
+  failCtx: FailCtx;
 }): Promise<
   | { ok: true; quantity: number; graphqlPrice: number | null }
   | { ok: false; reason: string; httpStatus?: number; graphqlTypename?: string }
@@ -120,8 +149,19 @@ async function probePromUaCartQuantity(input: {
 
   throwIfPromUaHttpRateLimited(changeResp.status, input.productUrl);
   if (changeResp.status >= 400) {
+    await cleanupPromUaCartItem({
+      ...input,
+      cartId: addResult.cartId,
+      cookieHeader: addResp.cookieHeader,
+    });
     return { ok: false, reason: "change_http_error", httpStatus: changeResp.status };
   }
+
+  await cleanupPromUaCartItem({
+    ...input,
+    cartId: addResult.cartId,
+    cookieHeader: changeResp.cookieHeader,
+  });
 
   const changeResult = parsePromUaChangeQuantityResponse(changeResp.body, input.productId);
   if (changeResult.kind !== "recalculated") {
@@ -141,7 +181,8 @@ async function probePromUaCartQuantity(input: {
 
 /**
  * Общий stock/price pipeline для Prom.ua company site:
- * Impit GET HTML → CSRF → AddProductToCart → CartChangeProductQuantity probe → normalize.
+ * Impit GET HTML → CSRF → AddProductToCart → CartChangeProductQuantity probe → cleanup qty 0 → normalize.
+ * OOS HTML с ценой корзину не трогает.
  */
 export async function fetchPromUaCompanySiteStock<TContext, TOutcome>(
   params: FetchPromUaCompanySiteStockParams<TContext, TOutcome>,
@@ -162,7 +203,7 @@ export async function fetchPromUaCompanySiteStock<TContext, TOutcome>(
       return failNegative(negativeOutcome, { logLabel, productUrl }, "missing_product_id");
     }
 
-    const client = await createPromUaImpitClient();
+    const client = await createPromUaImpitClient(origin);
     const htmlResponse = await client.get(productUrl);
     const html = String(htmlResponse.body ?? "");
     throwIfPromUaHttpRateLimited(htmlResponse.status, productUrl);
@@ -207,6 +248,7 @@ export async function fetchPromUaCompanySiteStock<TContext, TOutcome>(
       productId,
       cookieHeader: htmlResponse.cookieHeader,
       csrfToken,
+      failCtx,
     });
 
     if (!probe.ok) {
@@ -232,6 +274,7 @@ export async function fetchPromUaCompanySiteStock<TContext, TOutcome>(
     });
   } catch (error) {
     if (isPromUaRateLimitedError(error)) {
+      resetPromUaImpitClientCache(origin);
       logBrowserError(`Prom.ua rate limited fetching ${logLabel} product page:`, error);
       throw error;
     }

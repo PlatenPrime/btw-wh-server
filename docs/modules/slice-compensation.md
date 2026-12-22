@@ -12,7 +12,7 @@
 | ----------------- | ----------------------------------- | ------------------------------ | ---------------------------- |
 | **SkuSliceMonth** | invalid stock/price по правилам SKU | `getSkuStockDataUtil` по `_id` | если ответ не полный `-1/-1` |
 
-Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air исключён из server compensation** (cron 10:30 / 15:00 и ручной POST по `konkName=air` дают пустую очередь). Дозаполнение Air SKU — только client-ingestion в [sku-slices](sku-slices.md). Prom HTTP 429 обрывает очередь: хвост остаётся `-1` и может попасть в следующий проход.
+Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air исключён из server compensation** (cron 12:00 и ручной POST по `konkName=air` дают пустую очередь). Дозаполнение Air SKU — только client-ingestion в [sku-slices](sku-slices.md). Prom HTTP 429 обрывает очередь: хвост остаётся `-1` и может попасть в следующий проход.
 
 ## Связи
 
@@ -26,7 +26,7 @@ SKU: upsert дня в `SkuSliceMonth.days.YYYY-MM-DD` — без перезап�
 
 ## Параллелизм
 
-В cron-tick и ручном запуске обрабатывается только SKU-ветка. Внутри run позиции обрабатываются **последовательно**. Пауза: для Prom company site — adaptive цикл как у первичного среза; для остальных — jitter следующего item (air дольше дефолта). Process-wide lock не даёт двум compensation run идти одновременно: если 10:30 ещё жив в 15:00, второй тик skip. Тот же lock стыкуется с `slice-compensation.run`. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
+В cron-tick и ручном запуске обрабатывается только SKU-ветка. Внутри run позиции обрабатываются **последовательно**. Пауза: для Prom company site — adaptive цикл как у первичного среза; для остальных — jitter следующего item (air дольше дефолта). Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 12:00, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
 
 ## Ключевые файлы
 
@@ -36,8 +36,8 @@ SKU: upsert дня в `SkuSliceMonth.days.YYYY-MM-DD` — без перезап�
 
 ## Cron
 
-- **Задача:** refetch для `sliceDate` текущего дня; Telegram-отчёт через `cron/analytics-notifications` с меткой прохода `10:30` / `15:00`.
-- Schedule: `0 30 10 * * *` и `0 0 15 * * *` Europe/Kiev. Очередь обоих проходов — invalid / `-1` точки текущего дня.
+- **Задача:** refetch для `sliceDate` текущего дня; Telegram-отчёт через `cron/analytics-notifications` с меткой прохода `12:00`.
+- Schedule: `0 0 12 * * *` Europe/Kiev. Очередь — invalid / `-1` точки текущего дня. Внеочередной добор — ручной `slice-compensation.run`.
 
 ## HTTP
 

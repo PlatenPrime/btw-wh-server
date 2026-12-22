@@ -12,7 +12,7 @@ import { runCompensatingSkuSlices } from "../utils/runCompensatingSkuSlices.js";
 
 const log = createLogger({ module: "slice-compensation", job: "cron" });
 
-export type CompensatingCronPass = "10:30" | "15:00";
+export type CompensatingCronPass = "12:00";
 
 async function runCompensatingCronPass(pass: CompensatingCronPass): Promise<void> {
   if (!tryAcquireCompensatingProcessRun()) {
@@ -55,10 +55,10 @@ function startPassCron(schedule: string, pass: CompensatingCronPass): CronJob {
 }
 
 /**
- * Компенсирующие срезы: 10:30 и 15:00 Europe/Kiev — повторный опрос позиций
+ * Компенсирующие срезы: 12:00 Europe/Kiev — повторный опрос позиций
  * с недостоверными данными в сегодняшних SkuSliceMonth.
- * Если предыдущий прогон ещё идёт, второй тик skip.
+ * Если предыдущий прогон ещё идёт, тик skip. Внеочередной запуск — `slice-compensation.run`.
  */
 export function startCompensatingSlicesCron(): CronJob[] {
-  return [startPassCron("0 30 10 * * *", "10:30"), startPassCron("0 0 15 * * *", "15:00")];
+  return [startPassCron("0 0 12 * * *", "12:00")];
 }

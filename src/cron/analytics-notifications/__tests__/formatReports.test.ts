@@ -143,9 +143,9 @@ describe("formatCompensatingSlicesReport", () => {
     const msg = formatCompensatingSlicesReport({
       sliceDateLabel: "2025-06-06",
       sku: { refetched: 1, updated: 1 },
-      pass: "15:00",
+      pass: "12:00",
     });
-    expect(msg).toContain("Compensating slices 15:00");
+    expect(msg).toContain("Compensating slices 12:00");
   });
 });
 

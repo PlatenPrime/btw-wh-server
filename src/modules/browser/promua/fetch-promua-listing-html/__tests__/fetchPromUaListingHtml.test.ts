@@ -3,9 +3,15 @@ import { fetchPromUaListingHtml } from "../fetchPromUaListingHtml.js";
 import { createPromUaImpitClient } from "../../http/createPromUaImpitClient.js";
 import { PromUaRateLimitedError } from "../../promua-rate-limited-error/promUaRateLimitedError.js";
 
-vi.mock("../../http/createPromUaImpitClient.js", () => ({
-  createPromUaImpitClient: vi.fn(),
-}));
+vi.mock("../../http/createPromUaImpitClient.js", async () => {
+  const actual = await vi.importActual<typeof import("../../http/createPromUaImpitClient.js")>(
+    "../../http/createPromUaImpitClient.js",
+  );
+  return {
+    ...actual,
+    createPromUaImpitClient: vi.fn(),
+  };
+});
 
 describe("fetchPromUaListingHtml", () => {
   const mockGet = vi.fn();
@@ -24,6 +30,7 @@ describe("fetchPromUaListingHtml", () => {
     await expect(fetchPromUaListingHtml("https://balun.com.ua/g1")).resolves.toBe(
       "<html>ok</html>",
     );
+    expect(createPromUaImpitClient).toHaveBeenCalledWith("https://balun.com.ua");
   });
 
   it("treats missing body as empty string", async () => {

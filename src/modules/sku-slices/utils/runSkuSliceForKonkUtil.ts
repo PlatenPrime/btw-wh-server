@@ -472,7 +472,7 @@ async function runStandardSkuSliceLoop(args: {
 /**
  * Собирает срез по всем SKU конкурента: upsert документа, затем по каждому SKU
  * с паузой resolveSkuSliceRequestJitterMs(konk) (дефолт 500–1500 мс, air 2000–5000);
- * Prom company site — adaptive цикл ~900 SKU/час.
+ * Prom company site — adaptive цикл ~700 SKU/час.
  * Air: чанки до 1000 fetch, паузы 10/100/1000, inter-chunk 45–60 мин + reset Impit.
  * ORIGIN_BLOCKED / unsupported / rate_limited / consecutive_invalid (air) обрывает цикл; Perfect consecutive abort снят.
  * Proactive chunk stop не пишет errors.

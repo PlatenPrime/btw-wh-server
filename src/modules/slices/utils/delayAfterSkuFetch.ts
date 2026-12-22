@@ -6,7 +6,7 @@ import { resolveScrapeRequestJitter } from "./competitorScrapeThrottle.js";
 
 /**
  * Pause before the next SKU scrape.
- * Prom company site: adaptive ~900 SKU/hour cycle.
+ * Prom company site: adaptive ~700 SKU/hour cycle.
  * Others: skuSlice request jitter from scrape profiles.
  */
 export async function delayAfterSkuFetch(konkName: string, startedAt: number): Promise<void> {

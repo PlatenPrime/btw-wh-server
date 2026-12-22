@@ -59,11 +59,11 @@ Air **group listing** (наполнение SKU) при выключенном i
 
 Платформенный слой [`browser/promua/`](../../src/modules/browser/promua/) — общий для company site на Prom.ua (сейчас balun и dojdevik): GraphQL `/bfg/graphql` (`AddProductToCart` → `CartChangeProductQuantity`), CSRF (`csrf_token_company_site` / meta), productId из URL `/p{digits}`, probe qty `10_000_000_000` (чтобы кламп срабатывал и при миллионных остатках). Origin передаётся параметром в `postPromUaGraphql`.
 
-Общий оркестратор стока — `fetchPromUaCompanySiteStock`: Impit GET HTML → cookies/CSRF → add → change probe → `resolvePromUaUnitPrice` → `normalizeOutcome`. Конкуренты передают hooks: `parseHtmlContext` / `resolveHtmlPrice` / `normalizeOutcome` и свой `origin`.
+Общий оркестратор стока — `fetchPromUaCompanySiteStock`: Impit GET HTML → cookies/CSRF → add → change probe → снятие позиции qty `0` → `resolvePromUaUnitPrice` → `normalizeOutcome`. Конкуренты передают hooks: `parseHtmlContext` / `resolveHtmlPrice` / `normalizeOutcome` и свой `origin`.
 
-HTML, GraphQL и listing Balun/Dojdevik идут через эфемерный Impit-клиент (`createFreshImpitClient`: Chrome TLS, свой cookie jar, прямой egress с Railway / хоста). `SHARIK_HTTP_PROXY_URL` к этим витринам не применяется. Клиент не кладётся в общий кэш Air/`impitGet`, чтобы сессии разных scrape не пересекались. Один process-wide mutex не даёт двум Prom-запросам уйти параллельно. Целевой темп карточек — около 900 SKU/час на konk (коридор 800–1000): после scrape пауза добирает цикл ~4 с плюс jitter 0–200 мс. HTTP 429 — типизированная ошибка, не сентинель `-1/-1`; live API отвечает 429. One-shot rescale фасовки Dojdevik по-прежнему читает live HTML через axios.
+HTML, GraphQL и listing Balun/Dojdevik идут через Impit-клиент, кэшированный по origin витрины (`createFreshImpitClient`: Chrome TLS, свой cookie jar, прямой egress с Railway / хоста). Одна сессия живёт между карточками и страницами листинга того же origin; balun и dojdevik не делят jar. `SHARIK_HTTP_PROXY_URL` к этим витринам не применяется. Клиент не кладётся в общий кэш Air/`impitGet`. После успешного add позиция снимается тем же `CartChangeProductQuantity` с qty `0`: отдельной cartRemove mutation у company site нет, иначе общая корзина упрётся в лимит позиций. OOS HTML с ценой корзину не трогает. Провал cleanup сбрасывает сессию origin, уже снятый остаток не откатывается. HTTP 429 тоже сбрасывает jar origin. Один process-wide mutex не даёт двум Prom-запросам уйти параллельно. Целевой темп карточек — около 700 SKU/час на konk (коридор 600–800): каждый SKU берёт цикл из джиттера 4500–6000 мс, пауза добирает остаток этого цикла; если scrape уже длиннее выпавшего цикла, extra pause 0. HTTP 429 — типизированная ошибка, не сентинель `-1/-1`; live API отвечает 429. One-shot rescale фасовки Dojdevik по-прежнему читает live HTML через axios.
 
-Число остатка на карточке больше не лежит в HTML-аналитике Facebook. Актуальный источник — GraphQL: анонимная сессия с GET карточки (`Set-Cookie`), add, затем change с probe. Prom отвечает union `RequestedQuantityRecalculatedType` и клампит qty до склада (`recalculatedQuantity`, reason `EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK`). Если qty приняли как есть (`RequestedQuantitySet`), точное число склада неизвестно — сентинель `-1`. Товар, который нельзя заказать (`ProductNotOrderableError` / удалён), даёт stock `0` при живой цене.
+Число остатка на карточке больше не лежит в HTML-аналитике Facebook. Актуальный источник — GraphQL: origin-сессия с GET карточки (`Set-Cookie`), add, change с probe, затем снятие позиции qty `0`. Prom отвечает union `RequestedQuantityRecalculatedType` и клампит qty до склада (`recalculatedQuantity`, reason `EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK`). Если qty приняли как есть (`RequestedQuantitySet`), точное число склада неизвестно — сентинель `-1`. Товар, который нельзя заказать (`ProductNotOrderableError` / удалён), даёт stock `0` при живой цене.
 
 OOS-карточка с `[data-qaid="presence_data"]` «Немає в наявності» / «Нет в наличии» и живой HTML-ценой отдаёт stock `0` без GraphQL. Если presence OOS, а цены в HTML нет, пайплайн всё равно идёт в GraphQL.
 
@@ -71,7 +71,7 @@ OOS-карточка с `[data-qaid="presence_data"]` «Немає в наявн
 
 **Dojdevik:** цена упаковки с DOM `[data-qaid="product_price"]`, иначе unit selling; packSize — фасовка продаваемой упаковки: характеристика с «пачці» / «упаковці» / «наборі» в `attribute_name` (значение `attribute_value`, в т.ч. `N шт.`; «коробці» игнорируется), иначе описание «Кількість в упаковці N шт», иначе title («по N штук у пакованні» / «(N шт)»), иначе 1; наружу — цена за штуку (`packagePrice / packSize`, 2 знака) и stock в штуках (`packs × packSize`) через `normalizeDojdevikOutcome`. Обход групп — shared `parsePromUaGroupListingProducts`. Гайд для UI: [frontend: dojdevik](../frontend/dojdevik.md).
 
-CSRF для add: токен из HTML, иначе cookie `csrf_token_company_site` в `x-csrftoken`. Сессия эфемерная, корзину после замера не чистим.
+CSRF для add: токен из HTML, иначе cookie `csrf_token_company_site` в `x-csrftoken`. Cookies и CSRF живут в origin-сессии; после clamp позиция убирается из корзины.
 
 Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 (кроме 429) сразу даёт `-1/-1`, без GraphQL. HTTP 429 на HTML или GraphQL пробрасывается и обрывает slice / compensation / оставшийся Prom fill.
 
@@ -152,13 +152,13 @@ Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/
 | `extractPromUaProductId`       | `promua/extract-promua-product-id/`       | productId из `/p{digits}`            |
 | `extractPromUaCsrfToken`       | `promua/extract-promua-csrf-token/`       | CSRF из HTML/cookie                  |
 | `extractPromUaProductArtikul`  | `promua/extract-promua-product-artikul/`  | код с `[data-qaid="product_code"]`   |
-| `createPromUaImpitClient`      | `promua/http/`                            | Impit GET/POST company site          |
+| `createPromUaImpitClient`      | `promua/http/`                            | Impit GET/POST, сессия по origin     |
 | `wrapPromUaHttpClient`         | `promua/wrap-promua-http-client/`         | serial gate + 429                    |
 | `promUaRequestGate`            | `promua/promua-request-gate/`             | mutex, gap 300 мс, cooldown          |
 | `PromUaRateLimitedError`       | `promua/promua-rate-limited-error/`       | HTTP 429                             |
-| `pacePromUaSku`                | `promua/promua-sku-pace/`                 | цикл ~900 SKU/час                    |
+| `pacePromUaSku`                | `promua/promua-sku-pace/`                 | цикл ~700 SKU/час, джиттер 4.5–6 с   |
 | `fetchPromUaListingHtml`       | `promua/fetch-promua-listing-html/`       | listing HTML через тот же Impit/gate |
-| GraphQL queries / post / parse | `promua/cart/`                            | Add/Change cart GraphQL              |
+| GraphQL queries / post / parse | `promua/cart/`                            | Add/Change/remove cart GraphQL       |
 | `parsePromUaHtmlProductPrice`  | `promua/parse-promua-html-product-price/` | цена с `[data-qaid="product_price"]` |
 | `isPromUaHtmlOutOfStock`       | `promua/is-promua-html-out-of-stock/`     | presence «Немає в наявності»         |
 | `readPromUaGraphqlTypename`    | `promua/read-promua-graphql-typename/`    | `__typename` add/change              |

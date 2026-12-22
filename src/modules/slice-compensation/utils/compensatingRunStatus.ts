@@ -28,7 +28,7 @@ export function isCompensatingRunActive(konkName: string): boolean {
 }
 
 /**
- * Process-wide lock на весь compensation run (cron 10:30 / 15:00 и ручной slice-compensation.run).
+ * Process-wide lock на весь compensation run (cron 12:00 и ручной slice-compensation.run).
  * @returns true если lock захвачен; false если другой прогон ещё жив
  */
 export function tryAcquireCompensatingProcessRun(): boolean {

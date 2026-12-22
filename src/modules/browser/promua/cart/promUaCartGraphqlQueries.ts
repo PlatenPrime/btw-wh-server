@@ -1,6 +1,9 @@
 /** Probe qty для clamp корзины Prom company site (>> типичных миллионных остатков). */
 export const PROMUA_CART_PROBE_QUANTITY = 10_000_000_000;
 
+/** Qty 0 снимает позицию: отдельной cartRemove mutation у company site нет. */
+export const PROMUA_CART_REMOVE_QUANTITY = 0;
+
 export const ADD_PRODUCT_TO_CART_QUERY = `
   mutation AddProductToCart($payload: CartAddProductInput!, $viewerSource: ViewerSource!) {
     cartAddProduct(payload: $payload) {
