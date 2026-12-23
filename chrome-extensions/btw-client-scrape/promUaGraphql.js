@@ -1,3 +1,5 @@
+import { URLSearchParams } from "node:url";
+
 export const PROMUA_CART_PROBE_QUANTITY = 10_000_000_000;
 export const PROMUA_CART_REMOVE_QUANTITY = 0;
 

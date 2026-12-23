@@ -34,6 +34,8 @@
 
 - `skuSlices` — `yumi`.
 
+Air, Balun и Dojdevik в primary cron не исключаются: при idle ночной прогон пишет `-1/-1` без сети, хвост дозаполняет client-ingestion. Yumi-skip здесь не используется — иначе точки дня не появятся.
+
 Отдельно `compensationExcludedCompetitors` + `getCompensationExcludedCompetitorSet` — union с cron-списком **только для компенсации**. Сейчас туда входят `air`, `balun`, `dojdevik`: серверный idle, повторный опрос с Railway писал бы `-1`; хвост дозаполняется через client-ingestion.
 
 Имена нормализуются через `normalizeCompetitorName` (trim + lowercase). Primary cron смотрит только `excludedCompetitors`; compensation — union.
@@ -63,7 +65,7 @@ Per-konk цикл в `sliceRotationByKonk` (сейчас пусто: Air без 
 
 `competitorScrapeProfiles` + `competitorScrapeThrottle` — единый источник jitter/pause для SKU-срезов, weekly skugr fill и group-pages pagination. Per-konk override в config map; runner'ы вызывают resolver, не hardcode `if (air)`.
 
-Prom company site (`balun`, `dojdevik`) сидит на одном Railway IP. HTTP к Prom идёт через process-wide serial gate. Между SKU runner вызывает `delayAfterSkuFetch`: каждый цикл берётся из джиттера 4.5–6 с (коридор 600–800 SKU/час, ориентир среднего 700). Ночной sku-slices cron гоняет эти два konk последовательно. Первый HTTP 429 обрывает run, хвост не пишется `-1`.
+Prom company site (`balun`, `dojdevik`) сидит на одном Railway IP. HTTP к Prom идёт через process-wide serial gate. Между SKU runner вызывает `delayAfterSkuFetch`: каждый цикл берётся из джиттера 4.5–6 с (коридор 600–800 SKU/час, ориентир среднего 700). При `PROMUA_IDLE_MODE` паузы нет: pending точки быстро получают `-1/-1`, filled не затираются. Ночной sku-slices cron гоняет эти два konk последовательно. Первый HTTP 429 обрывает run, хвост не пишется `-1`.
 
 ### Pack-flip
 

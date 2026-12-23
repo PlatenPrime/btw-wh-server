@@ -20,6 +20,8 @@ describe("getExcludedCompetitorSet", () => {
 
     expect(set).toEqual(new Set(["yumi"]));
     expect(set.has("air")).toBe(false);
+    expect(set.has("balun")).toBe(false);
+    expect(set.has("dojdevik")).toBe(false);
   });
 
   it("reflects excludedCompetitors config", () => {

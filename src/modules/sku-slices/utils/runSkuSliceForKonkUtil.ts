@@ -25,6 +25,7 @@ import {
 } from "../../sku-reporting/constants/skuSliceRequestJitterMs.js";
 import { isOriginBlockedError } from "../../browser/utils/browserOriginBlockedError.js";
 import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
+import { isPromUaIdleSliceKonk } from "../../browser/promua/promuaIdleMode.js";
 import { resetImpitClientCache } from "../../browser/utils/impitGet.js";
 import { delayAfterSkuFetch } from "../../slices/utils/delayAfterSkuFetch.js";
 import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
@@ -144,6 +145,10 @@ async function delayBetweenSkuFetches(args: {
     ) {
       return;
     }
+  }
+
+  if (isPromUaIdleSliceKonk(konkName)) {
+    return;
   }
 
   if (isPromUaCompanySiteKonk(konkName)) {
@@ -433,11 +438,24 @@ async function runStandardSkuSliceLoop(args: {
   counters: SliceCounters;
 }): Promise<SkuSliceAbortReason | null> {
   const { konkName, sliceDate, withPid, counters } = args;
+  const idleProm = isPromUaIdleSliceKonk(konkName);
+  const sliceData: Record<string, unknown> = idleProm
+    ? {
+        ...(await loadDayPointsForProductIds(
+          konkName,
+          withPid.map((sku) => sku.productId!.trim()),
+          sliceDate,
+        )),
+      }
+    : {};
 
   for (let i = 0; i < withPid.length; i++) {
     const sku = withPid[i]!;
     const productKey = sku.productId!.trim();
-    const sliceData: Record<string, unknown> = {};
+
+    if (idleProm && isSkuSliceDataKeyFilled(sliceData[productKey])) {
+      continue;
+    }
 
     const startedAt = Date.now();
     const outcome = await processOneSkuForSlice({
@@ -455,7 +473,7 @@ async function runStandardSkuSliceLoop(args: {
       return outcome;
     }
 
-    if (i < withPid.length - 1) {
+    if (!idleProm && i < withPid.length - 1) {
       await delayBetweenSkuFetches({
         konkName,
         listIndex: i,
@@ -472,7 +490,7 @@ async function runStandardSkuSliceLoop(args: {
 /**
  * Собирает срез по всем SKU конкурента: upsert документа, затем по каждому SKU
  * с паузой resolveSkuSliceRequestJitterMs(konk) (дефолт 500–1500 мс, air 2000–5000);
- * Prom company site — adaptive цикл ~700 SKU/час.
+ * Prom company site — adaptive цикл ~700 SKU/час; при PROMUA_IDLE_MODE skip filled, пишет -1/-1 без pace.
  * Air: чанки до 1000 fetch, паузы 10/100/1000, inter-chunk 45–60 мин + reset Impit.
  * ORIGIN_BLOCKED / unsupported / rate_limited / consecutive_invalid (air) обрывает цикл; Perfect consecutive abort снят.
  * Proactive chunk stop не пишет errors.

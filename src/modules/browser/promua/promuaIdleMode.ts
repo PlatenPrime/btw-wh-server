@@ -5,4 +5,11 @@
  *
  * Для возврата к серверному scrape — установить в `false`.
  */
+import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
+
 export const PROMUA_IDLE_MODE = true;
+
+/** Primary/skugr slice для Prom company site без сети и без scrape-pace. */
+export function isPromUaIdleSliceKonk(konkName: string): boolean {
+  return PROMUA_IDLE_MODE && isPromUaCompanySiteKonk(konkName);
+}

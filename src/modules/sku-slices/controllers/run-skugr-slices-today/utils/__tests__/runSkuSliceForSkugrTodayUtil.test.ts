@@ -14,6 +14,10 @@ vi.mock("../../../../../../utils/delay.js", () => ({
 vi.mock("../../../../../../utils/jitterMs.js", () => ({
   jitterMs: vi.fn((min: number) => min),
 }));
+vi.mock("../../../../../browser/promua/promuaIdleMode.js", () => ({
+  PROMUA_IDLE_MODE: false,
+  isPromUaIdleSliceKonk: vi.fn(() => false),
+}));
 
 import { getSkuStockDataUtil } from "../../../../../skus/utils/getSkuStockDataUtil.js";
 import { Sku } from "../../../../../skus/models/Sku.js";

@@ -1,23 +1,23 @@
+import { logModuleError, logModuleInfo, logModuleWarn } from "../../../logging/logModuleError.js";
+import { toSliceDate } from "../../../utils/sliceDate.js";
+import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
+import { afterSkuSliceStockMutation } from "../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
+import { SkuSliceDayMeta } from "../../sku-slices/models/SkuSliceDayMeta.js";
+import { SkuSliceMonth } from "../../sku-slices/models/SkuSliceMonth.js";
+import { toSliceMonthDate, toSliceMonthDayKey } from "../../sku-slices/utils/skuSliceMonthKeys.js";
+import { loadDayMapForKonk, upsertDayPoint } from "../../sku-slices/utils/skuSliceMonthStore.js";
 import { Sku } from "../../skus/models/Sku.js";
 import {
   getSkuStockDataUtil,
   UNSUPPORTED_KONK_CODE,
 } from "../../skus/utils/getSkuStockDataUtil.js";
-import { SkuSliceDayMeta } from "../../sku-slices/models/SkuSliceDayMeta.js";
-import { SkuSliceMonth } from "../../sku-slices/models/SkuSliceMonth.js";
-import { loadDayMapForKonk, upsertDayPoint } from "../../sku-slices/utils/skuSliceMonthStore.js";
-import { toSliceMonthDate, toSliceMonthDayKey } from "../../sku-slices/utils/skuSliceMonthKeys.js";
-import { toSliceDate } from "../../../utils/sliceDate.js";
 import { getCompensationExcludedCompetitorSet } from "../../slices/config/excludedCompetitors.js";
+import { isFullMinusOneSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 import {
   buildCompensatingDataKeyQueue,
   runCompensatingSliceRefetchLoop,
 } from "./compensatingSliceRunner.js";
-import { isFullMinusOneSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 import { shouldRefetchSkuSliceItem } from "./shouldRefetchSkuSliceItem.js";
-import { logModuleError, logModuleInfo, logModuleWarn } from "../../../logging/logModuleError.js";
-import { afterSkuSliceStockMutation } from "../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
-import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 type SkuIdLean = { _id: { toString(): string } };
 
@@ -69,7 +69,7 @@ export async function runCompensatingSkuSlices(
 
   const updatedByKonk = new Map<string, Set<string>>();
 
-  let stats = { refetched: 0, updated: 0 };
+  let stats;
   try {
     stats = await runCompensatingSliceRefetchLoop(
       queue,
