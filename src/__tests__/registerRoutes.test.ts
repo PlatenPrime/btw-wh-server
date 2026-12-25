@@ -23,6 +23,10 @@ describe("registerRoutes", () => {
     expect(getApiRoutePrefixes()).toContain("/api/sku-stock-bands");
   });
 
+  it("включает /api/telegram среди зарегистрированных prefix'ов", () => {
+    expect(getApiRoutePrefixes()).toContain("/api/telegram");
+  });
+
   it("монтирует каждый prefix через app.use", () => {
     const app = express();
     const useSpy = vi.spyOn(app, "use");

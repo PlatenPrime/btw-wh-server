@@ -2,7 +2,7 @@ import { readAirProductFromHtml } from "../../../../browser/air/utils/air-produc
 import { readPromUaClientSliceFromHtml } from "../../../../browser/promua/read-promua-client-slice-from-html/readPromUaClientSliceFromHtml.js";
 import type { PromUaClientCartOutcome } from "../../../../browser/promua/resolve-promua-client-slice-stock/resolvePromUaClientSliceStock.js";
 import { isInvalidSliceStockResult } from "../../../../slices/utils/isInvalidSliceStockResult.js";
-import { toOpenKyivSliceDate } from "../../../../../utils/sliceDate.js";
+import { resolveClientSliceIngestDate } from "../../../../../utils/sliceDate.js";
 import { Sku } from "../../../../skus/models/Sku.js";
 import { maybeSetSkuArtikulIfEmpty } from "../../../../skus/utils/maybeSetSkuArtikulIfEmpty.js";
 import { Skugr } from "../../../../skugrs/models/Skugr.js";
@@ -25,6 +25,7 @@ export type PutClientSkuSliceInput = {
   sourceUrl: string;
   html: string;
   cart?: PromUaClientCartOutcome;
+  date?: Date;
 };
 
 export type PutAirClientSkuSliceResult =
@@ -47,7 +48,8 @@ export type PutAirClientSkuSliceResult =
         | "URL_MISMATCH"
         | "PARSE_FAILED"
         | "CART_REQUIRED"
-        | "NO_PRODUCT_ID";
+        | "NO_PRODUCT_ID"
+        | "SLICE_DATE_NOT_ALLOWED";
       message: string;
     };
 
@@ -97,6 +99,15 @@ export async function putClientSkuSliceUtil(
       ok: false,
       code: "NOT_CLIENT_INGEST",
       message: "Sku competitor is not a client-ingest konk",
+    };
+  }
+
+  const resolvedDate = resolveClientSliceIngestDate(now, input.date);
+  if (!resolvedDate.ok) {
+    return {
+      ok: false,
+      code: resolvedDate.code,
+      message: resolvedDate.message,
     };
   }
 
@@ -159,7 +170,7 @@ export async function putClientSkuSliceUtil(
 
   await maybeSetSkuArtikulIfEmpty(input.skuId, parsed.artikul);
 
-  const sliceDate = toOpenKyivSliceDate(now);
+  const sliceDate = resolvedDate.date;
   const dataItem = { stock: parsed.stock, price: parsed.price };
 
   await ensureSkuSliceDayMeta(konkName, sliceDate);
@@ -207,6 +218,7 @@ export async function putAirClientSkuSliceUtil(
       konkName: AIR_CLIENT_SLICE_KONK,
       sourceUrl: input.sourceUrl,
       html: input.html,
+      date: input.date,
     },
     now,
   );

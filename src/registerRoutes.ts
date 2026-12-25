@@ -34,6 +34,7 @@ import skuStockBandsRoute from "./modules/sku-stock-bands/router.js";
 import skugrsRoute from "./modules/skugrs/router.js";
 import skusRoute from "./modules/skus/router.js";
 import sliceCompensationRoute from "./modules/slice-compensation/router.js";
+import telegramRoute from "./modules/telegram/router.js";
 import variantsRoute from "./modules/variants/router.js";
 import zonesRoute from "./modules/zones/router.js";
 
@@ -73,6 +74,7 @@ export const API_ROUTES: ReadonlyArray<readonly [string, RequestHandler]> = [
   ["/api/pallet-groups", palletGroupsRoute],
   ["/api/poses", posesRoute],
   ["/api/defs", defsRoute],
+  ["/api/telegram", telegramRoute],
   ["/api/zones", zonesRoute],
 ];
 

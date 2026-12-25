@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { toNextKyivSliceDate, toOpenKyivSliceDate, toSliceDate } from "../sliceDate.js";
+import {
+  resolveClientSliceIngestDate,
+  toNextKyivSliceDate,
+  toOpenKyivSliceDate,
+  toPreviousOpenKyivSliceDate,
+  toSliceDate,
+} from "../sliceDate.js";
 
 describe("toSliceDate", () => {
   it("maps instant to UTC midnight of the same calendar day in Europe/Kiev", () => {
@@ -47,5 +53,45 @@ describe("toOpenKyivSliceDate", () => {
     expect(toOpenKyivSliceDate(evening).toISOString()).toBe("2026-10-26T00:00:00.000Z");
     expect(toOpenKyivSliceDate(morning).toISOString()).toBe("2026-10-26T00:00:00.000Z");
     expect(toOpenKyivSliceDate(nextEvening).toISOString()).toBe("2026-10-27T00:00:00.000Z");
+  });
+});
+
+describe("toPreviousOpenKyivSliceDate", () => {
+  it("is calendar today after 20:00 Kyiv when open slice is next day", () => {
+    const evening = new Date("2026-07-26T17:00:00.000Z");
+    expect(toOpenKyivSliceDate(evening).toISOString()).toBe("2026-07-27T00:00:00.000Z");
+    expect(toPreviousOpenKyivSliceDate(evening).toISOString()).toBe("2026-07-26T00:00:00.000Z");
+  });
+
+  it("rolls month boundary", () => {
+    const beforeOpen = new Date("2026-08-01T12:00:00.000Z");
+    expect(toPreviousOpenKyivSliceDate(beforeOpen).toISOString()).toBe("2026-07-31T00:00:00.000Z");
+  });
+});
+
+describe("resolveClientSliceIngestDate", () => {
+  const evening = new Date("2026-07-26T17:00:00.000Z");
+
+  it("defaults to the open slice day", () => {
+    expect(resolveClientSliceIngestDate(evening)).toEqual({
+      ok: true,
+      date: toOpenKyivSliceDate(evening),
+    });
+  });
+
+  it("accepts previous slice day after 20:00", () => {
+    const previous = toPreviousOpenKyivSliceDate(evening);
+    expect(resolveClientSliceIngestDate(evening, previous)).toEqual({
+      ok: true,
+      date: previous,
+    });
+  });
+
+  it("rejects any other day", () => {
+    expect(resolveClientSliceIngestDate(evening, new Date("2026-07-25T00:00:00.000Z"))).toEqual({
+      ok: false,
+      code: "SLICE_DATE_NOT_ALLOWED",
+      message: "Client ingest date must be the open slice day or the previous slice day",
+    });
   });
 });

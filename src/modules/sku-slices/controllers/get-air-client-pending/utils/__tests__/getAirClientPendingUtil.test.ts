@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toOpenKyivSliceDate, toSliceDate } from "../../../../../../utils/sliceDate.js";
-import { getAirClientPendingUtil } from "../getAirClientPendingUtil.js";
+import {
+  toOpenKyivSliceDate,
+  toPreviousOpenKyivSliceDate,
+  toSliceDate,
+} from "../../../../../../utils/sliceDate.js";
+import {
+  ClientSliceDateNotAllowedError,
+  getAirClientPendingUtil,
+} from "../getAirClientPendingUtil.js";
 
 vi.mock("../../../../utils/loadSlicedSkusForKonk.js", () => ({
   loadSlicedSkusForKonk: vi.fn(),
@@ -113,5 +120,33 @@ describe("getAirClientPendingUtil", () => {
     expect(result.date).toEqual(nextDay);
     expect(loadDayPointsForProductIds).toHaveBeenCalledWith("air", ["air-a"], nextDay);
     expect(result.items.map((i) => i.productId)).toEqual(["air-a"]);
+  });
+
+  it("queues previous slice day when requested after 20:00 Kyiv", async () => {
+    const evening = new Date("2026-07-26T17:00:00.000Z");
+    const previousDay = toPreviousOpenKyivSliceDate(evening);
+
+    vi.mocked(loadSlicedSkusForKonk).mockResolvedValue([
+      {
+        _id: { toString: () => "s1" },
+        productId: "air-a",
+        title: "One",
+        url: "https://airballoons.com.ua/ua/product/1",
+      },
+    ]);
+    vi.mocked(loadDayPointsForProductIds).mockResolvedValue({});
+
+    const result = await getAirClientPendingUtil(evening, previousDay);
+
+    expect(previousDay.toISOString()).toBe("2026-07-26T00:00:00.000Z");
+    expect(result.date).toEqual(previousDay);
+    expect(loadDayPointsForProductIds).toHaveBeenCalledWith("air", ["air-a"], previousDay);
+  });
+
+  it("rejects a date outside open/previous window", async () => {
+    const evening = new Date("2026-07-26T17:00:00.000Z");
+    await expect(
+      getAirClientPendingUtil(evening, new Date("2026-07-24T00:00:00.000Z")),
+    ).rejects.toBeInstanceOf(ClientSliceDateNotAllowedError);
   });
 });

@@ -3,6 +3,7 @@ import { getAirClientPendingController } from "../getAirClientPendingController.
 
 vi.mock("../utils/getAirClientPendingUtil.js", () => ({
   getAirClientPendingUtil: vi.fn(),
+  ClientSliceDateNotAllowedError: class ClientSliceDateNotAllowedError extends Error {},
 }));
 
 import { getAirClientPendingUtil } from "../utils/getAirClientPendingUtil.js";
@@ -27,7 +28,7 @@ describe("getAirClientPendingController", () => {
       rotation: null,
     });
 
-    const req = {} as never;
+    const req = { query: {} } as never;
     const res = {
       status: vi.fn().mockReturnThis(),
       json: vi.fn(),
@@ -35,6 +36,7 @@ describe("getAirClientPendingController", () => {
 
     await getAirClientPendingController(req, res as never);
 
+    expect(getAirClientPendingUtil).toHaveBeenCalledWith(expect.any(Date), undefined);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: "Air client pending retrieved successfully",

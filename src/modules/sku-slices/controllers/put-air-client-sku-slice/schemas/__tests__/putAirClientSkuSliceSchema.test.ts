@@ -45,4 +45,9 @@ describe("putAirClientSkuSliceSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("accepts optional YYYY-MM-DD date", () => {
+    const result = putAirClientSkuSliceSchema.safeParse({ ...valid, date: "2026-07-26" });
+    expect(result.success).toBe(true);
+  });
 });

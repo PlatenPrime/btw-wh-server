@@ -31,6 +31,7 @@ API системы управления складом предоставляе�
 - [API Pallet Groups](pallet-groups.md) — `/api/pallet-groups` — группы паллет
 - [API Poses](poses.md) — `/api/poses` — позиции
 - [API Defs](defs.md) — `/api/defs` — расчёт дефицитов
+- [API Telegram](telegram.md) — `/api/telegram` — ручная отправка сообщений в чаты и пользователю
 - [API Dels](dels.md) — `/api/dels` — поставки
 - [API Konks](konks.md) — `/api/konks` — конкуренты
 - [API Prods](prods.md) — `/api/prods` — производители

@@ -40,4 +40,16 @@ describe("putClientSkuSliceSchema", () => {
       }).success,
     ).toBe(true);
   });
+
+  it("accepts optional YYYY-MM-DD date", () => {
+    const result = putClientSkuSliceSchema.safeParse({ ...valid, date: "2026-07-26" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.date?.toISOString()).toBe("2026-07-26T00:00:00.000Z");
+    }
+  });
+
+  it("rejects invalid date", () => {
+    expect(putClientSkuSliceSchema.safeParse({ ...valid, date: "26.07.2026" }).success).toBe(false);
+  });
 });

@@ -1,7 +1,7 @@
 import type { ISkuSliceDataItem } from "../../../models/skuSliceTypes.js";
 import { isInvalidSliceStockResult } from "../../../../slices/utils/isInvalidSliceStockResult.js";
 import { resolveSliceRotationInfo } from "../../../../slices/utils/sliceRotation.js";
-import { toOpenKyivSliceDate } from "../../../../../utils/sliceDate.js";
+import { resolveClientSliceIngestDate } from "../../../../../utils/sliceDate.js";
 import { AIR_CLIENT_SLICE_KONK } from "../../../constants/airClientSlice.js";
 import { loadSlicedSkusForKonk } from "../../../utils/loadSlicedSkusForKonk.js";
 import { filterSlicedSkusForRotation } from "../../../utils/filterSlicedSkusForRotation.js";
@@ -28,6 +28,15 @@ export type AirClientPendingResult = {
   rotation: AirClientPendingRotation | null;
 };
 
+export class ClientSliceDateNotAllowedError extends Error {
+  readonly code = "SLICE_DATE_NOT_ALLOWED" as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "ClientSliceDateNotAllowedError";
+  }
+}
+
 function isPendingSliceItem(item: ISkuSliceDataItem | undefined): boolean {
   if (!item) return true;
   return isInvalidSliceStockResult(item);
@@ -39,13 +48,18 @@ function isPendingSliceItem(item: ISkuSliceDataItem | undefined): boolean {
 export async function getClientPendingUtil(
   konkName: string,
   now: Date = new Date(),
+  requestedDate?: Date,
 ): Promise<AirClientPendingResult> {
   const normalized = normalizeCompetitorName(konkName);
   if (!isClientSliceIngestKonk(normalized)) {
     throw new Error(`Unsupported client ingest konk: ${konkName}`);
   }
 
-  const sliceDate = toOpenKyivSliceDate(now);
+  const resolved = resolveClientSliceIngestDate(now, requestedDate);
+  if (!resolved.ok) {
+    throw new ClientSliceDateNotAllowedError(resolved.message);
+  }
+  const sliceDate = resolved.date;
   const allSkus = await loadSlicedSkusForKonk(normalized, "_id productId title url");
   const { skus, rotation } = filterSlicedSkusForRotation(allSkus, sliceDate, normalized);
 
@@ -90,6 +104,7 @@ export async function getClientPendingUtil(
  */
 export async function getAirClientPendingUtil(
   now: Date = new Date(),
+  requestedDate?: Date,
 ): Promise<AirClientPendingResult> {
-  return getClientPendingUtil(AIR_CLIENT_SLICE_KONK, now);
+  return getClientPendingUtil(AIR_CLIENT_SLICE_KONK, now, requestedDate);
 }

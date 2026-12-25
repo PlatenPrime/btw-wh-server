@@ -93,6 +93,7 @@ describe("putClientSkuSliceController", () => {
       sourceUrl: body.sourceUrl,
       html: body.html,
       cart: body.cart,
+      date: undefined,
     });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({

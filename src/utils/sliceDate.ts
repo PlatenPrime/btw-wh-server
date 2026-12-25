@@ -78,3 +78,54 @@ export function toOpenKyivSliceDate(d: Date): Date {
   }
   return toSliceDate(d);
 }
+
+function shiftUtcSliceDay(sliceDate: Date, deltaDays: number): Date {
+  const y = sliceDate.getUTCFullYear();
+  const m = sliceDate.getUTCMonth();
+  const day = sliceDate.getUTCDate();
+  const shifted = new Date(Date.UTC(y, m, day + deltaDays));
+  const yy = shifted.getUTCFullYear();
+  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(shifted.getUTCDate()).padStart(2, "0");
+  return new Date(`${yy}-${mm}-${dd}T00:00:00.000Z`);
+}
+
+/**
+ * Предыдущий ключ относительно открытого среза.
+ * После 20:00 это календарный сегодняшний день, который только что закрылся.
+ */
+export function toPreviousOpenKyivSliceDate(d: Date): Date {
+  return shiftUtcSliceDay(toOpenKyivSliceDate(d), -1);
+}
+
+export function isSameSliceDate(a: Date, b: Date): boolean {
+  return a.toISOString() === b.toISOString();
+}
+
+export type ClientSliceIngestDateResolution =
+  { ok: true; date: Date } | { ok: false; code: "SLICE_DATE_NOT_ALLOWED"; message: string };
+
+/**
+ * Client-ingest пишет только в открытый срез или предыдущий день.
+ * Без requestedDate — открытый срез, как раньше.
+ */
+export function resolveClientSliceIngestDate(
+  now: Date,
+  requestedDate?: Date,
+): ClientSliceIngestDateResolution {
+  const openDate = toOpenKyivSliceDate(now);
+  if (!requestedDate) {
+    return { ok: true, date: openDate };
+  }
+
+  const previousDate = toPreviousOpenKyivSliceDate(now);
+  if (isSameSliceDate(requestedDate, openDate) || isSameSliceDate(requestedDate, previousDate)) {
+    return { ok: true, date: requestedDate };
+  }
+
+  return {
+    ok: false,
+    code: "SLICE_DATE_NOT_ALLOWED",
+    message: "Client ingest date must be the open slice day or the previous slice day",
+  };
+}

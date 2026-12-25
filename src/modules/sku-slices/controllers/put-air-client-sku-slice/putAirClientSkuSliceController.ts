@@ -14,6 +14,7 @@ export const putAirClientSkuSliceController = async (
     skuId: req.params.skuId,
     sourceUrl: req.body?.sourceUrl,
     html: req.body?.html,
+    date: req.body?.date,
   });
   if (!parseResult.success) {
     res.status(400).json({

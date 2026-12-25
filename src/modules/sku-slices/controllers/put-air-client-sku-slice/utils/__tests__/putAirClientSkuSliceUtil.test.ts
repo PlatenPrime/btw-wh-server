@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toOpenKyivSliceDate, toSliceDate } from "../../../../../../utils/sliceDate.js";
+import {
+  toOpenKyivSliceDate,
+  toPreviousOpenKyivSliceDate,
+  toSliceDate,
+} from "../../../../../../utils/sliceDate.js";
 import { putAirClientSkuSliceUtil } from "../putAirClientSkuSliceUtil.js";
 
 vi.mock(
@@ -187,5 +191,29 @@ describe("putAirClientSkuSliceUtil", () => {
       price: 2.1,
     });
     expect(ensureSkuSliceDayMeta).toHaveBeenCalledWith("air", nextDay);
+  });
+
+  it("writes previous slice day when date is requested after 20:00", async () => {
+    const evening = new Date("2026-07-26T17:00:00.000Z");
+    const previousDay = toPreviousOpenKyivSliceDate(evening);
+
+    const result = await putAirClientSkuSliceUtil({ ...input, date: previousDay }, evening);
+
+    expect(result).toMatchObject({ ok: true, status: "saved", date: previousDay });
+    expect(upsertDayPoint).toHaveBeenCalledWith("air", "air-1", previousDay, {
+      stock: 12,
+      price: 2.1,
+    });
+  });
+
+  it("returns SLICE_DATE_NOT_ALLOWED for a date outside the window", async () => {
+    const evening = new Date("2026-07-26T17:00:00.000Z");
+    const result = await putAirClientSkuSliceUtil(
+      { ...input, date: new Date("2026-07-24T00:00:00.000Z") },
+      evening,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "SLICE_DATE_NOT_ALLOWED" });
+    expect(upsertDayPoint).not.toHaveBeenCalled();
   });
 });
