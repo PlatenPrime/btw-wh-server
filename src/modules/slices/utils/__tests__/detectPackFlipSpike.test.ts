@@ -39,6 +39,11 @@ describe("nearestIntegerFactor", () => {
     expect(nearestIntegerFactor(0)).toBeNull();
     expect(nearestIntegerFactor(-2)).toBeNull();
   });
+
+  it("accepts a sales-shifted ratio when relTol is loosened", () => {
+    expect(nearestIntegerFactor(2046 / 322)).toBeNull();
+    expect(nearestIntegerFactor(2046 / 322, 0.15)).toBe(6);
+  });
 });
 
 describe("isUsablePackFlipPoint / readPackFlipPoint", () => {

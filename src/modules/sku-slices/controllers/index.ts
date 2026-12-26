@@ -5,12 +5,15 @@ export { getSkuSliceByDateController } from "./get-sku-slice-by-date/getSkuSlice
 export { patchSkuSliceByDateController } from "./patch-sku-slice-by-date/patchSkuSliceByDateController.js";
 export { getSkuSliceRangeController } from "./get-sku-slice-range/getSkuSliceRangeController.js";
 export { getPackFlipReviewController } from "./get-pack-flip-review/getPackFlipReviewController.js";
+export { getSkuPackFlipPreviewController } from "./get-sku-pack-flip-preview/getSkuPackFlipPreviewController.js";
+export { correctSkuPackFlipController } from "./correct-sku-pack-flip/correctSkuPackFlipController.js";
 export { getAirClientPendingController } from "./get-air-client-pending/getAirClientPendingController.js";
 export { putAirClientSkuSliceController } from "./put-air-client-sku-slice/putAirClientSkuSliceController.js";
 export { getClientPendingController } from "./get-client-pending/getClientPendingController.js";
 export { putClientSkuSliceController } from "./put-client-sku-slice/putClientSkuSliceController.js";
 export { runSkugrSlicesTodayController } from "./run-skugr-slices-today/runSkugrSlicesTodayController.js";
 export { postSkuSlicePostCorrectionsController } from "./post-sku-slice-post-corrections/postSkuSlicePostCorrectionsController.js";
+export { postSkuSliceFillHolesController } from "./post-sku-slice-fill-holes/postSkuSliceFillHolesController.js";
 export { discoverBandSpikeController } from "./discover-band-spike/discoverBandSpikeController.js";
 export { correctBandSpikeController } from "./correct-band-spike/correctBandSpikeController.js";
 export { discoverStockBandController } from "./discover-stock-band/discoverStockBandController.js";

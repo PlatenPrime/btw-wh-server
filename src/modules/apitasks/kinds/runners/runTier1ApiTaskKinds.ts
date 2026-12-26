@@ -11,7 +11,11 @@ import {
 import { patchSkuSliceByDatePeriodsUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDatePeriodsUtil.js";
 import { patchSkuSliceByDateRangeUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateRangeUtil.js";
 import { patchSkuSliceByDateUtil } from "../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateUtil.js";
+import { correctSkuPackFlipSchema } from "../../../sku-slices/controllers/correct-sku-pack-flip/schemas/correctSkuPackFlipSchema.js";
+import { correctSkuPackFlipUtil } from "../../../sku-slices/utils/correctSkuPackFlipUtil.js";
 import { postSkuSlicePostCorrectionsSchema } from "../../../sku-slices/controllers/post-sku-slice-post-corrections/schemas/postSkuSlicePostCorrectionsSchema.js";
+import { postSkuSliceFillHolesSchema } from "../../../sku-slices/controllers/post-sku-slice-fill-holes/schemas/postSkuSliceFillHolesSchema.js";
+import { runSkuSliceFillHolesAndInvalidFlagSync } from "../../../sku-slices/utils/runSkuSliceFillHolesAndInvalidFlagSync.js";
 import { runCompensatingSlicesForKonk } from "../../../slice-compensation/utils/runCompensatingSlicesForKonk.js";
 import {
   releaseCompensatingProcessRun,
@@ -31,6 +35,36 @@ import {
   type ApiTaskKindRunner,
 } from "../apiTaskRunTypes.js";
 import { fillSkugrsApiTaskParamsSchema } from "../apiTaskKindDefinitions.js";
+
+export const runSkuSlicesFillHolesRun: ApiTaskKindRunner = async (params, options) => {
+  const parsed = postSkuSliceFillHolesSchema.safeParse(params);
+  if (!parsed.success) {
+    return failApiTaskRun("Invalid params for sku-slices.fill-holes.run");
+  }
+  throwIfAborted(options?.signal);
+  const result = await runSkuSliceFillHolesAndInvalidFlagSync({
+    dateFrom: parsed.data.dateFrom,
+    dateTo: parsed.data.dateTo,
+    konkName: parsed.data.konkName,
+    onProgress: options?.onProgress,
+    signal: options?.signal,
+  });
+  if (options?.userId) {
+    await createEventUtil({
+      userId: options.userId,
+      department: "sku-slices",
+      type: "other",
+      description:
+        "Fill sku-slice holes " +
+        (result.konkName ? result.konkName + " " : "") +
+        (result.dateFrom ?? "") +
+        "…" +
+        (result.dateTo ?? "") +
+        ` days=${result.fixedDays} months=${result.fixedMonths}`,
+    });
+  }
+  return okApiTaskRun({ ...result });
+};
 
 export const runSkuSlicesPostCorrectionsRun: ApiTaskKindRunner = async (params, options) => {
   const parsed = postSkuSlicePostCorrectionsSchema.safeParse(params);
@@ -149,6 +183,35 @@ export const runSkuSlicesPatchByDate: ApiTaskKindRunner = async (params, options
   }
 
   return okApiTaskRun({ ...result });
+};
+
+export const runSkuSlicesPackFlipCorrect: ApiTaskKindRunner = async (params, options) => {
+  const parsed = correctSkuPackFlipSchema.safeParse(params);
+  if (!parsed.success) {
+    return failApiTaskRun("Invalid params for sku-slices.pack-flip.correct");
+  }
+  throwIfAborted(options?.signal);
+  const result = await correctSkuPackFlipUtil(parsed.data, {
+    onProgress: options?.onProgress,
+    signal: options?.signal,
+  });
+  if (!result.ok) {
+    return failApiTaskRun(result.message);
+  }
+  if (options?.userId) {
+    await createEventUtil({
+      userId: options.userId,
+      department: "sku-slices",
+      type: "edit",
+      description:
+        "Sku pack-flip correct productId=" +
+        result.productId +
+        " patches=" +
+        String(result.patches.length),
+    });
+  }
+  const { ok: _ok, ...payload } = result;
+  return okApiTaskRun(payload);
 };
 
 export const runSkuSlicesSkugrRunToday: ApiTaskKindRunner = async (params, options) => {

@@ -400,23 +400,26 @@
 
 ## `/api/sku-slices`
 
-| Метод | Путь                                 | Аутентификация | Доступ                                                |
-| ----- | ------------------------------------ | -------------- | ----------------------------------------------------- |
-| GET   | `/`                                  | JWT            | ≥ ADMIN                                               |
-| GET   | `/client/air/pending`                | JWT            | ≥ ADMIN                                               |
-| PUT   | `/client/air/sku/:skuId`             | JWT            | ≥ ADMIN                                               |
-| GET   | `/client/:konkName/pending`          | JWT            | ≥ ADMIN                                               |
-| PUT   | `/client/:konkName/sku/:skuId`       | JWT            | ≥ ADMIN                                               |
-| GET   | `/pack-flips`                        | JWT            | ≥ ADMIN                                               |
-| POST  | `/band-spike/discover`               | JWT            | ≥ ADMIN                                               |
-| POST  | `/stock-bands/:bandId/discover`      | JWT            | ≥ ADMIN                                               |
-| POST  | `/stock-bands/:bandId/batch-correct` | JWT            | ≥ ADMIN                                               |
-| GET   | `/sku/:skuId/range`                  | JWT            | ≥ ADMIN                                               |
-| POST  | `/sku/:skuId/correct-band-spike`     | JWT            | ≥ ADMIN                                               |
-| GET   | `/sku/:skuId`                        | JWT            | ≥ ADMIN                                               |
-| PATCH | `/sku/:skuId`                        | JWT            | ≥ ADMIN, ответ 202 ApiTask `sku-slices.patch-by-date` |
-| POST  | `/skugr/:skugrId/run-today`          | JWT            | ≥ ADMIN                                               |
-| POST  | `/post-corrections/run`              | JWT            | ≥ ADMIN                                               |
+| Метод | Путь                                 | Аутентификация | Доступ                                                    |
+| ----- | ------------------------------------ | -------------- | --------------------------------------------------------- |
+| GET   | `/`                                  | JWT            | ≥ ADMIN                                                   |
+| GET   | `/client/air/pending`                | JWT            | ≥ ADMIN                                                   |
+| PUT   | `/client/air/sku/:skuId`             | JWT            | ≥ ADMIN                                                   |
+| GET   | `/client/:konkName/pending`          | JWT            | ≥ ADMIN                                                   |
+| PUT   | `/client/:konkName/sku/:skuId`       | JWT            | ≥ ADMIN                                                   |
+| GET   | `/pack-flips`                        | JWT            | ≥ ADMIN                                                   |
+| POST  | `/band-spike/discover`               | JWT            | ≥ ADMIN                                                   |
+| POST  | `/stock-bands/:bandId/discover`      | JWT            | ≥ ADMIN                                                   |
+| POST  | `/stock-bands/:bandId/batch-correct` | JWT            | ≥ ADMIN                                                   |
+| GET   | `/sku/:skuId/range`                  | JWT            | ≥ ADMIN                                                   |
+| GET   | `/sku/:skuId/pack-flips`             | JWT            | ≥ ADMIN                                                   |
+| POST  | `/sku/:skuId/correct-pack-flip`      | JWT            | ≥ ADMIN, ответ 202 ApiTask `sku-slices.pack-flip.correct` |
+| POST  | `/sku/:skuId/correct-band-spike`     | JWT            | ≥ ADMIN                                                   |
+| GET   | `/sku/:skuId`                        | JWT            | ≥ ADMIN                                                   |
+| PATCH | `/sku/:skuId`                        | JWT            | ≥ ADMIN, ответ 202 ApiTask `sku-slices.patch-by-date`     |
+| POST  | `/skugr/:skugrId/run-today`          | JWT            | ≥ ADMIN                                                   |
+| POST  | `/post-corrections/run`              | JWT            | ≥ ADMIN                                                   |
+| POST  | `/fill-holes/run`                    | JWT            | ≥ ADMIN, ответ 202 ApiTask `sku-slices.fill-holes.run`    |
 
 ---
 

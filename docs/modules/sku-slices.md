@@ -12,9 +12,11 @@
 
 Один документ на `(konkName, productId, month)`, где `month` — UTC midnight 1-го числа, `days` — карта `YYYY-MM-DD → { stock, price }` (включая sentinel `-1`). Уникальный индекс `(konkName, productId, month)`; дополнительный `(konkName, month)` для day-wide scan.
 
-Все write-пути (scrape, compensation, air ingest, PATCH, ручной band-spike, pack-flip) и read-пути отчётов/API точек идут через store-слой months. После мутаций stock/price пересчитывается manufacturer rollup (`SkuManufacturerDaySales` в [sku-reporting](sku-reporting.md)) за день `D` и `D+1`. Ручной `PATCH /api/sku-slices/sku/:skuId` ставит ApiTask `sku-slices.patch-by-date` (202 + poll); rematerialize выполняется в runner. Остальные обычные write-пути ждут `afterSkuSliceStockMutation` синхронно. Air client PUT ставит `scheduleAfterSkuSliceStockMutation`: dirty-flag + singleflight + trailing coalesce в фоне, чтобы батч ingest не делал полный rematerialize на каждый SKU; у manufacturer sales краткое окно eventual consistency. Формула rollup: `stock === -1` → продажи дня = 0; рост остатка = поставка = 0; иначе `max(0, prev − curr)`; затем `Konk.recountDays`. Без forward-fill.
+Все write-пути (scrape, compensation, air ingest, PATCH, ручной band-spike, pack-flip, fill внутренних дырок) и read-пути отчётов/API точек идут через store-слой months. После мутаций stock/price пересчитывается manufacturer rollup (`SkuManufacturerDaySales` в [sku-reporting](sku-reporting.md)) за день `D` и `D+1`. Ручной `PATCH /api/sku-slices/sku/:skuId` ставит ApiTask `sku-slices.patch-by-date` (202 + poll); rematerialize выполняется в runner. Остальные обычные write-пути ждут `afterSkuSliceStockMutation` синхронно. Air client PUT ставит `scheduleAfterSkuSliceStockMutation`: dirty-flag + singleflight + trailing coalesce в фоне, чтобы батч ingest не делал полный rematerialize на каждый SKU; у manufacturer sales краткое окно eventual consistency. Формула rollup: `stock === -1` → продажи дня = 0; рост остатка = поставка = 0; иначе `max(0, prev − curr)`; затем `Konk.recountDays`. Без forward-fill.
 
 Backfill rollup: `npx tsx src/modules/sku-slices/scripts/runBackfillSkuSliceSales.ts --from YYYY-MM-DD --to YYYY-MM-DD [--konk name] [--apply]`.
+
+Внутренние дырки в `days` (нет ключа дня либо `-1` в stock или price, включая частичный `-1`) закрываются копией целиком левой валидной точки, только если contiguous run ограничен filled-точками слева и справа. Хвосты и начало истории без правого или левого якоря не заполняются — так сохраняется сырой ряд для признания SKU невалидным. Полный проход истории: `runFillSkuSliceMonthHoles.ts` (dry-run по умолчанию, запись с `--apply`). Еженедельный крон `SkuInvalid` сначала закрывает дырки текущего и предыдущего календарного месяца, затем пересчитывает `isInvalid`. Внепланово тот же fill за выбранный период плюс sync флага — ApiTask `sku-slices.fill-holes.run`. После записи пересчитывается manufacturer rollup за затронутые дни `D` и `D+1`.
 
 One-shot rescale фасовки dojdevik: `runRescaleDojdevikPackSlices.ts` сравнивает legacy packSize (старый regex по любой «кількість») с актуальным `extractDojdevikPackCount` по live HTML карточки и переписывает историю `SkuSliceMonth` формулой `stock' = stock × new/old`, `price' = price × old/new` (sentinel `-1` не трогает). Это не pack-flip: детект кратной инверсии между днями здесь не используется и для кейса коробка/набір опасен. После apply нужен backfill продаж за затронутый диапазон; правильный парсер на прод имеет смысл деплоить уже после выравнивания истории.
 
@@ -40,7 +42,9 @@ Slim документ `(konkName, date)` без точек: `rotationMeta`, `sta
 
 Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/config/excludedCompetitors` (сейчас из sku-cron исключён `yumi`; Air, Balun и Dojdevik в primary cron остаются). При idle Air / Balun / Dojdevik ночной прогон быстро пишет `-1/-1` без HTTP к витрине и без scrape-pace; уже валидная точка не перезаписывается. Когда idle выключен, Balun и dojdevik идут **последовательно** (общий Prom IP); остальные konk по-прежнему параллельно. Rotation в `sliceRotationByKonk` сейчас пустая: Air берёт полный sliced-каталог за день. Jitter из `resolveSkuSliceRequestJitterMs` / `competitorScrapeProfiles`; для Prom — adaptive цикл ~700 SKU/час (джиттер 4.5–6 с). Для Air — ярусы пауз и **чанки по 1000 HTTP fetch** с паузой 45–60 мин и `resetImpitClientCache`. Следующий чанк только по pending (valid точка в months skip без fetch). Abort: Cloudflare `ORIGIN_BLOCKED`, Prom HTTP 429 (`rate_limited`), unsupported konk, либо **15 подряд** soft-invalid. 429 не ретраится. TG-итог по konk включает `abortReason`. Ключ даты — `toNextKyivSliceDate`.
 
-После срезов всех конкурентов — post-pass: pack-flip auto-apply (`perfect`), manufacturer rollup. Авто-коррекций всплесков остатка нет. ApiTask `sku-slices.post-corrections.run` повторяет тот же набор (со скоупом по `konkName`, если задан).
+После срезов всех конкурентов — post-pass: pack-flip auto-apply (`perfect`) старым однодневным inverse-детектором, manufacturer rollup. Авто-коррекций всплесков остатка нет. ApiTask `sku-slices.post-corrections.run` повторяет тот же набор (со скоупом по `konkName`, если задан).
+
+Плато pack-flip (несколько дней на масштабе пачек, в том числе со скидкой поверх фасовки) ищет отдельный stock-led детектор: фактор — целый множитель остатка ≥ 2, цена должна прыгнуть в противоположную сторону, совпадение множителя цены с остатком не требуется. Каталожный `GET .../pack-flips` и per-SKU preview читают полную историю SKU, чтобы узкое окно дат не обрезало плато. Коррекция одного SKU — ручное подтверждение якорных дней и ApiTask `sku-slices.pack-flip.correct`: пересчёт `stock × k` / `price / k` сохраняет продажи и скидки внутри плато; якоря и `-1` не переписываются. Без валидного якоря сегмент остаётся `ambiguous` и не пишется. После записи rematerialize продаж идёт по всему span патчей плюс следующий день. Ночной cron dojdevik не автопатчит.
 
 Всплески остатка правятся вручную с клиента: discovery кандидатов (`POST .../band-spike/discover`) по `konkName` + `[stockMin, stockMax]` + даты (exit вне band, без `normalMax`), затем точечный RTL sandwich `small → band → small` на одном SKU (`POST .../sku/:skuId/correct-band-spike`, preview → apply). Правый якорь обязателен; отсутствующий left при валидном right не блокирует патч.
 
@@ -60,7 +64,9 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 - `GET /api/sku-slices` — **410** (legacy day-list); смотри day-status / day-invalid
 - `GET /api/sku-slices/day-status` — meta/stats прогона + counts точек
 - `GET /api/sku-slices/day-invalid` — пагинация invalid точек дня
-- `GET /api/sku-slices/pack-flips` — проверка pack-flip за диапазон (без записи)
+- `GET /api/sku-slices/pack-flips` — список pack-flip аномалий за диапазон (без записи)
+- `GET /api/sku-slices/sku/:skuId/pack-flips` — preview pack-flip одного SKU по полной истории
+- `POST /api/sku-slices/sku/:skuId/correct-pack-flip` — коррекция pack-flip по якорям (ApiTask `sku-slices.pack-flip.correct`, 202)
 - `GET /api/sku-slices/sku/:skuId` — точка на дату
 - `PATCH /api/sku-slices/sku/:skuId` — ручная запись stock/price (ApiTask `sku-slices.patch-by-date`, 202)
 - `POST /api/sku-slices/band-spike/discover` — список SKU с выходом из полосы остатка
@@ -69,6 +75,7 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 - `POST /api/sku-slices/stock-bands/:bandId/batch-correct` — batch RTL-apply (ApiTask, 202)
 - `POST /api/sku-slices/skugr/:skugrId/run-today` — ручной scrape группы за сегодня
 - `POST /api/sku-slices/post-corrections/run` — post-pass за период (ApiTask, 202): pack-flip + rollup; optional `konkName`
+- `POST /api/sku-slices/fill-holes/run` — fill внутренних дырок months за период + sync `isInvalid` (ApiTask, 202)
 - `GET /api/sku-slices/sku/:skuId/range` — плотный ряд с forward-fill
 - `GET /api/sku-slices/client/air/pending` — очередь client-ingest Air (алиас)
 - `PUT /api/sku-slices/client/air/sku/:skuId` — запись точки Air из HTML (алиас)

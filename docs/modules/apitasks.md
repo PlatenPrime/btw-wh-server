@@ -26,7 +26,7 @@ Excel-выгрузки остаются в модуле excel-jobs (файл + w
 
 - Без Redis/Bull: один процесс сервера, очередь в памяти, состояние в Mongo.
 - Cancel: сначала статус `cancelled` в Mongo, затем abort текущего AbortController / снятие из очереди. Cancel **running** сразу освобождает in-process слот (`runningId`) и будит pump — следующая queued стартует, не дожидаясь выхода старого executor. `finally` runner’а чистит слот только если всё ещё владеет своей задачей (иначе не затрёт уже стартовавшую следующую). Runner уважает `signal`.
-- Дедуп по `resourceKey` (например одна skugr-run-today на группу) → 409 при активном дубле.
+- Дедуп по `resourceKey` (например одна skugr-run-today на группу) → 409 при активном дубле. Ключ скоупится kind: pack-flip correct и patch-by-date одного `skuId` не блокируют друг друга.
 - Лимит активных задач на пользователя (`queued`+`running`).
 - Старые доменные action-URL отвечают 410 с `kind`, чтобы фронт мигрировал по месту клика.
 - Live GET (stock, browser, charts) не входят в модуль.

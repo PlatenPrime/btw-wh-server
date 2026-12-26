@@ -36,6 +36,17 @@ describe("Sku-slices router integration", () => {
         .expect(401);
     });
 
+    it("GET /api/sku-slices/sku/:skuId/pack-flips returns 401 without token", async () => {
+      await request(app).get("/api/sku-slices/sku/507f1f77bcf86cd799439011/pack-flips").expect(401);
+    });
+
+    it("POST /api/sku-slices/sku/:skuId/correct-pack-flip returns 401 without token", async () => {
+      await request(app)
+        .post("/api/sku-slices/sku/507f1f77bcf86cd799439011/correct-pack-flip")
+        .send({ anchorDates: ["2026-12-20"] })
+        .expect(401);
+    });
+
     it("GET /api/sku-slices/pack-flips returns 401 without token", async () => {
       await request(app)
         .get("/api/sku-slices/pack-flips")
@@ -105,6 +116,34 @@ describe("Sku-slices router integration", () => {
         .expect(400);
 
       expect(response.body.message).toBe("Validation error");
+    });
+
+    it("200 finds a discounted dojdevik plateau", async () => {
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-20T00:00:00.000Z"), {
+        "doj-1": { stock: 3864, price: 6.27 },
+      });
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-21T00:00:00.000Z"), {
+        "doj-1": { stock: 322, price: 63.92 },
+      });
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-22T00:00:00.000Z"), {
+        "doj-1": { stock: 322, price: 63.92 },
+      });
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-23T00:00:00.000Z"), {
+        "doj-1": { stock: 3864, price: 6.27 },
+      });
+
+      const response = await request(app)
+        .get("/api/sku-slices/pack-flips")
+        .set(createAuthHeader())
+        .query({
+          konkName: "dojdevik",
+          dateFrom: "2026-12-20",
+          dateTo: "2026-12-23",
+        })
+        .expect(200);
+
+      expect(response.body.data.patched).toHaveLength(2);
+      expect(response.body.data.patched[0].patched).toEqual({ stock: 3864, price: 5.33 });
     });
 
     it("200 returns dry-run findings for ADMIN", async () => {
@@ -380,6 +419,118 @@ describe("Sku-slices router integration", () => {
         apply: true,
         konkName: "balun",
       });
+    });
+  });
+
+  describe("GET/POST sku pack-flip correction", () => {
+    beforeEach(async () => {
+      await ApiTask.deleteMany({});
+      setApiTaskExecutor(async () => undefined);
+    });
+
+    afterEach(() => {
+      resetApiTaskQueueForTests();
+    });
+
+    it("GET /sku/:skuId/pack-flips returns preview", async () => {
+      const sku = await Sku.create({
+        konkName: "dojdevik",
+        prodName: "candles",
+        productId: "doj-1",
+        title: "Candles",
+        url: "https://dojdevik.example/1",
+      });
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-20T00:00:00.000Z"), {
+        "doj-1": { stock: 3864, price: 6.27 },
+      });
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-21T00:00:00.000Z"), {
+        "doj-1": { stock: 322, price: 63.92 },
+      });
+      await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-22T00:00:00.000Z"), {
+        "doj-1": { stock: 3864, price: 6.27 },
+      });
+
+      const response = await request(app)
+        .get(`/api/sku-slices/sku/${sku._id.toString()}/pack-flips`)
+        .set(createAuthHeader())
+        .query({ anchorDates: "2026-12-20" })
+        .expect(200);
+
+      expect(response.body.data.days.some((d: { action: string }) => d.action === "rescale")).toBe(
+        true,
+      );
+    });
+
+    it("POST /sku/:skuId/correct-pack-flip enqueues task and 409 on duplicate", async () => {
+      const sku = await Sku.create({
+        konkName: "dojdevik",
+        prodName: "candles",
+        productId: "doj-dup",
+        title: "Candles",
+        url: "https://dojdevik.example/dup",
+      });
+      const skuId = sku._id.toString();
+
+      const first = await request(app)
+        .post(`/api/sku-slices/sku/${skuId}/correct-pack-flip`)
+        .set(createAuthHeader())
+        .send({ anchorDates: ["2026-12-20"] })
+        .expect(202);
+      expect(first.body.data.kind).toBe("sku-slices.pack-flip.correct");
+
+      await request(app)
+        .post(`/api/sku-slices/sku/${skuId}/correct-pack-flip`)
+        .set(createAuthHeader())
+        .send({ anchorDates: ["2026-12-20"] })
+        .expect(409);
+    });
+  });
+
+  describe("POST /api/sku-slices/fill-holes/run", () => {
+    beforeEach(async () => {
+      await ApiTask.deleteMany({});
+      setApiTaskExecutor(async () => undefined);
+    });
+
+    afterEach(() => {
+      resetApiTaskQueueForTests();
+    });
+
+    it("401 without token", async () => {
+      await request(app)
+        .post("/api/sku-slices/fill-holes/run")
+        .send({ dateFrom: "2026-09-01", dateTo: "2026-09-03" })
+        .expect(401);
+    });
+
+    it("202 enqueues apitask for ADMIN", async () => {
+      const response = await request(app)
+        .post("/api/sku-slices/fill-holes/run")
+        .set(createAuthHeader())
+        .send({
+          dateFrom: "2026-09-01",
+          dateTo: "2026-09-03",
+          konkName: "Air",
+        })
+        .expect(202);
+
+      expect(response.body.message).toBe("Api task accepted");
+      expect(response.body.data.kind).toBe("sku-slices.fill-holes.run");
+      expect(response.body.data.taskId).toBeTruthy();
+
+      const task = await ApiTask.findById(response.body.data.taskId).lean();
+      expect(task?.kind).toBe("sku-slices.fill-holes.run");
+      expect(task?.params).toMatchObject({
+        konkName: "air",
+      });
+    });
+
+    it("400 on inverted range", async () => {
+      await request(app)
+        .post("/api/sku-slices/fill-holes/run")
+        .set(createAuthHeader())
+        .send({ dateFrom: "2026-09-05", dateTo: "2026-09-01" })
+        .expect(400);
     });
   });
 });

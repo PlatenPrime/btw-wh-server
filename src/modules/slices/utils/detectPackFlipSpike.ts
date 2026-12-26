@@ -60,12 +60,15 @@ export function readPackFlipPoint(item: unknown): SlicePoint | null {
   return { stock: o.stock, price: o.price };
 }
 
-export function nearestIntegerFactor(ratio: number): number | null {
+export function nearestIntegerFactor(
+  ratio: number,
+  relTol = PACK_FLIP_FACTOR_REL_TOL,
+): number | null {
   if (!Number.isFinite(ratio) || ratio <= 0) return null;
   const r = ratio < 1 ? 1 / ratio : ratio;
   const n = Math.round(r);
   if (n < PACK_FLIP_MIN_FACTOR) return null;
-  if (Math.abs(r - n) / n > PACK_FLIP_FACTOR_REL_TOL) return null;
+  if (Math.abs(r - n) / n > relTol) return null;
   return n;
 }
 

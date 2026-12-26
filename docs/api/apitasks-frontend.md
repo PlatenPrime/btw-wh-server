@@ -17,9 +17,17 @@
 
 После чекбоксов на карточке диапазона: `POST /api/sku-slices/stock-bands/:bandId/batch-correct` (или `POST /api/apitasks` с kind `sku-slices.stock-band.batch-correct`). Поллинг как обычно. На `completed` разобрать `result.patched` / `result.skipped`. Гайд: [sku-stock-bands](../frontend/sku-stock-bands.md).
 
+## Sku-slice fill-holes
+
+Внепланово закрыть дырки months за период и пересчитать `isInvalid`: `POST /api/sku-slices/fill-holes/run` (или `POST /api/apitasks` с kind `sku-slices.fill-holes.run`). Body: `dateFrom`, `dateTo`, optional `konkName`. Ответ **202**, поллинг как обычно. На `completed` разобрать `result.fixedDays` / `result.fixedMonths` / `result.invalidUpdated`. Один активный прогон на тот же konk+даты → 409.
+
 ## Sku-slice patch-by-date
 
 Ручная правка stock/price: `PATCH /api/sku-slices/sku/:skuId` (или `POST /api/apitasks` с kind `sku-slices.patch-by-date` и тем же params). Ответ **202**, поллинг как обычно. На `completed` разобрать `result` (day / range / periods shape — бывший sync `data`). Один активный patch на `skuId` → 409 при дубле. Cancel через `DELETE /api/apitasks/:id`.
+
+## Sku-slice pack-flip correct
+
+Список аномалий: `GET /api/sku-slices/pack-flips?konkName=&dateFrom=&dateTo=`. Preview одного SKU: `GET /api/sku-slices/sku/:skuId/pack-flips` (optional `anchorDates`, optional окно UI). После подтверждения якорей: `POST /api/sku-slices/sku/:skuId/correct-pack-flip` с `{ anchorDates }` (или `POST /api/apitasks` с kind `sku-slices.pack-flip.correct`). Ответ **202**, поллинг как обычно. На `completed` разобрать `result.patches` / `result.applied`. Один активный pack-flip correct на `skuId` → 409 при дубле того же kind. Cancel через `DELETE /api/apitasks/:id`.
 
 ## Что не переводить на ApiTasks
 

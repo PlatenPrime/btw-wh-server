@@ -4,7 +4,9 @@ import { RoleType } from "../../../constants/roles.js";
 import { runCompensatingSliceSchema } from "../../slice-compensation/controllers/run-compensating-slice/schemas/runCompensatingSliceSchema.js";
 import { batchCorrectStockBandSchema } from "../../sku-slices/controllers/batch-correct-stock-band/schemas/batchCorrectStockBandSchema.js";
 import { patchSkuSliceByDateSchema } from "../../sku-slices/controllers/patch-sku-slice-by-date/schemas/patchSkuSliceByDateSchema.js";
+import { correctSkuPackFlipSchema } from "../../sku-slices/controllers/correct-sku-pack-flip/schemas/correctSkuPackFlipSchema.js";
 import { postSkuSlicePostCorrectionsSchema } from "../../sku-slices/controllers/post-sku-slice-post-corrections/schemas/postSkuSlicePostCorrectionsSchema.js";
+import { postSkuSliceFillHolesSchema } from "../../sku-slices/controllers/post-sku-slice-fill-holes/schemas/postSkuSliceFillHolesSchema.js";
 import { runSkugrSlicesTodaySchema } from "../../sku-slices/controllers/run-skugr-slices-today/schemas/runSkugrSlicesTodaySchema.js";
 import { fixIncorrectSkuDataSchema } from "../../skus/controllers/fix-incorrect-sku-data/schemas/fixIncorrectSkuDataSchema.js";
 import { deleteKonkInvalidSkusParamsSchema } from "../../skus/controllers/delete-konk-invalid-skus/schemas/deleteKonkInvalidSkusSchema.js";
@@ -78,6 +80,42 @@ export const API_TASK_KIND_DEFINITIONS: Record<ApiTaskKind, ApiTaskKindDefinitio
     oldPath: "PATCH /api/sku-slices/sku/:skuId",
     getResourceKey: (params) =>
       typeof params.skuId === "string" ? `sku:${params.skuId}` : undefined,
+  },
+  "sku-slices.pack-flip.correct": {
+    kind: "sku-slices.pack-flip.correct",
+    minRole: RoleType.ADMIN,
+    schema: correctSkuPackFlipSchema,
+    oldPath: "POST /api/sku-slices/sku/:skuId/correct-pack-flip",
+    getResourceKey: (params) =>
+      typeof params.skuId === "string" ? `sku:${params.skuId}` : undefined,
+  },
+  "sku-slices.fill-holes.run": {
+    kind: "sku-slices.fill-holes.run",
+    minRole: RoleType.ADMIN,
+    schema: postSkuSliceFillHolesSchema,
+    oldPath: "POST /api/sku-slices/fill-holes/run",
+    getResourceKey: (params) => {
+      const from = params.dateFrom;
+      const to = params.dateTo;
+      const fromKey =
+        from instanceof Date
+          ? from.toISOString().slice(0, 10)
+          : typeof from === "string"
+            ? from.slice(0, 10)
+            : undefined;
+      const toKey =
+        to instanceof Date
+          ? to.toISOString().slice(0, 10)
+          : typeof to === "string"
+            ? to.slice(0, 10)
+            : undefined;
+      if (!fromKey || !toKey) return undefined;
+      const konk =
+        typeof params.konkName === "string" && params.konkName.trim()
+          ? params.konkName.trim().toLowerCase()
+          : "all";
+      return `fill-holes:${konk}:${fromKey}:${toKey}`;
+    },
   },
   "slice-compensation.run": {
     kind: "slice-compensation.run",

@@ -41,7 +41,7 @@ export type ReviewPackFlipsInput = {
   konkName: string;
 };
 
-type SkuMeta = { skuId: string; title: string; url: string; imageUrl: string };
+export type SkuMeta = { skuId: string; title: string; url: string; imageUrl: string };
 
 export function addUtcDays(date: Date, delta: number): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + delta));
@@ -105,7 +105,7 @@ function toFinding(
   };
 }
 
-async function loadSkuMetaByProductId(konkName: string): Promise<Map<string, SkuMeta>> {
+export async function loadSkuMetaByProductId(konkName: string): Promise<Map<string, SkuMeta>> {
   const rows = await Sku.find({ konkName }).select("_id productId title url imageUrl").lean<
     {
       _id?: { toString(): string };

@@ -10,6 +10,8 @@ import {
   getAirClientPendingController,
   getClientPendingController,
   getPackFlipReviewController,
+  getSkuPackFlipPreviewController,
+  correctSkuPackFlipController,
   getSkuSliceByDateController,
   getSkuSliceController,
   getSkuSliceDayInvalidController,
@@ -17,6 +19,7 @@ import {
   getSkuSliceRangeController,
   patchSkuSliceByDateController,
   postSkuSlicePostCorrectionsController,
+  postSkuSliceFillHolesController,
   putAirClientSkuSliceController,
   putClientSkuSliceController,
   runSkugrSlicesTodayController,
@@ -80,6 +83,12 @@ router.post(
   asyncHandler(postSkuSlicePostCorrectionsController),
 );
 router.post(
+  "/fill-holes/run",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(postSkuSliceFillHolesController),
+);
+router.post(
   "/band-spike/discover",
   checkAuth,
   checkRoles([RoleType.ADMIN]),
@@ -102,6 +111,18 @@ router.get(
   checkAuth,
   checkRoles([RoleType.ADMIN]),
   asyncHandler(getSkuSliceRangeController),
+);
+router.get(
+  "/sku/:skuId/pack-flips",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(getSkuPackFlipPreviewController),
+);
+router.post(
+  "/sku/:skuId/correct-pack-flip",
+  checkAuth,
+  checkRoles([RoleType.ADMIN]),
+  asyncHandler(correctSkuPackFlipController),
 );
 router.post(
   "/sku/:skuId/correct-band-spike",

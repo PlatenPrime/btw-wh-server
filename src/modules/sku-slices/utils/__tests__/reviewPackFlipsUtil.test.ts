@@ -3,6 +3,7 @@ import { Sku } from "../../../skus/models/Sku.js";
 import {
   addUtcDays,
   defaultPackFlipReviewDates,
+  loadSkuMetaByProductId,
   packFlipReviewDatesForSliceDay,
   reviewPackFlipsUtil,
   toUtcYmd,
@@ -224,5 +225,39 @@ describe("reviewPackFlipsUtil", () => {
         url: "",
       }),
     ]);
+  });
+});
+
+describe("loadSkuMetaByProductId", () => {
+  beforeEach(async () => {
+    await Sku.deleteMany({});
+  });
+
+  it("maps sku fields by productId and skips blank ids", async () => {
+    const sku = await Sku.create({
+      konkName: "dojdevik",
+      prodName: "candles",
+      productId: "doj-meta",
+      title: "Candles",
+      url: "https://dojdevik.example/meta",
+      imageUrl: "https://cdn.example/meta.webp",
+    });
+    await Sku.create({
+      konkName: "dojdevik",
+      prodName: "blank",
+      productId: "tmp-blank-meta",
+      title: "Blank",
+      url: "https://dojdevik.example/blank-meta",
+    });
+    await Sku.updateOne({ productId: "tmp-blank-meta" }, { $set: { productId: "" } });
+
+    const map = await loadSkuMetaByProductId("dojdevik");
+    expect(map.get("doj-meta")).toEqual({
+      skuId: sku._id.toString(),
+      title: "Candles",
+      url: "https://dojdevik.example/meta",
+      imageUrl: "https://cdn.example/meta.webp",
+    });
+    expect(map.has("")).toBe(false);
   });
 });

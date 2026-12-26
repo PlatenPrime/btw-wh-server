@@ -60,7 +60,7 @@ Sku — документ, описывающий единицу товара к�
 
 ### Крон `SkuInvalid`
 
-Раз в неделю (воскресенье 14:00 `Europe/Kyiv`, см. `startSkuInvalidFlagCron`) выполняется пересчёт `isInvalid` для всех SKU по правилу выше. Поле не задаётся через create/update API.
+Раз в неделю (воскресенье 14:00 `Europe/Kyiv`, см. `startSkuInvalidFlagCron`) сначала закрываются внутренние дырки `SkuSliceMonth` за текущий и предыдущий календарный месяц, затем выполняется пересчёт `isInvalid` для всех SKU по правилу выше. Поле не задаётся через create/update API. Внеплановый fill за период и тот же sync флага — ApiTask `sku-slices.fill-holes.run`.
 
 ### Роли доступа
 

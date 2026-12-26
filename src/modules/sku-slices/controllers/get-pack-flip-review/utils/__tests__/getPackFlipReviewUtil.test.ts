@@ -45,6 +45,34 @@ describe("getPackFlipReviewUtil", () => {
     expect(await getDayPoint("perfect", "perfect-1", D1)).toEqual({ stock: 10000, price: 1 });
   });
 
+  it("finds a discounted two-day dojdevik plateau", async () => {
+    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-20T00:00:00.000Z"), {
+      "doj-1": { stock: 3864, price: 6.27 },
+    });
+    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-21T00:00:00.000Z"), {
+      "doj-1": { stock: 322, price: 63.92 },
+    });
+    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-22T00:00:00.000Z"), {
+      "doj-1": { stock: 322, price: 63.92 },
+    });
+    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-23T00:00:00.000Z"), {
+      "doj-1": { stock: 3864, price: 6.27 },
+    });
+
+    const result = await getPackFlipReviewUtil({
+      konkName: "dojdevik",
+      dateFrom: new Date("2026-12-20T00:00:00.000Z"),
+      dateTo: new Date("2026-12-23T00:00:00.000Z"),
+    });
+    expect(result.patched).toHaveLength(2);
+    expect(result.patched[0]).toMatchObject({
+      factor: 12,
+      patched: { stock: 3864, price: 5.33 },
+      segmentDateFrom: "2026-12-21",
+      segmentDateTo: "2026-12-22",
+    });
+  });
+
   it("returns empty findings for a konk with no slices", async () => {
     const result = await getPackFlipReviewUtil({
       konkName: "air",

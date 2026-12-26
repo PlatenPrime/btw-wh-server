@@ -168,6 +168,25 @@ describe("formatSkuInvalidFlagReport", () => {
     expect(msg).toContain("Sku invalid flag sync");
     expect(msg).toContain("Оновлено SKU: 15, конкурентів: 4");
   });
+
+  it("includes fill hole counts when provided", () => {
+    const msg = formatSkuInvalidFlagReport({
+      updated: 15,
+      konkCount: 4,
+      fillFixedDays: 7,
+      fillFixedMonths: 3,
+    });
+    expect(msg).toContain("Fill holes: днів 7, місячних docs 3");
+  });
+
+  it("defaults missing fill counters to zero when one fill field is set", () => {
+    expect(formatSkuInvalidFlagReport({ updated: 1, konkCount: 1, fillFixedDays: 2 })).toContain(
+      "Fill holes: днів 2, місячних docs 0",
+    );
+    expect(formatSkuInvalidFlagReport({ updated: 1, konkCount: 1, fillFixedMonths: 4 })).toContain(
+      "Fill holes: днів 0, місячних docs 4",
+    );
+  });
 });
 
 describe("formatGraboSkuSyncReport", () => {
