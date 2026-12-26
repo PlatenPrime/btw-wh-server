@@ -22,6 +22,7 @@ describe("postSkuSlicePostCorrectionsController", () => {
       data: {
         taskId: "task-1",
         kind: "sku-slices.post-corrections.run",
+        params: {},
         status: "queued",
         phase: "queued",
         progress: 0,

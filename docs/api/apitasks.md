@@ -29,6 +29,7 @@ TTL результата: 24 часа после `completed`.
   "data": {
     "taskId": "string",
     "kind": "string",
+    "params": {},
     "status": "queued",
     "phase": "queued",
     "progress": 0,
@@ -61,14 +62,14 @@ TTL результата: 24 часа после `completed`.
 
 **Ответ 200 `data`:**
 
-| Поле                                  | Когда                                               |
-| ------------------------------------- | --------------------------------------------------- |
-| taskId, kind, status, phase, progress | всегда                                              |
-| queuePosition                         | `0` если running, `1+` если в очереди, иначе `null` |
-| message                               | при наличии                                         |
-| result                                | `completed`                                         |
-| error                                 | `failed`                                            |
-| expiresAt, createdAt, updatedAt       | всегда                                              |
+| Поле                                          | Когда                                               |
+| --------------------------------------------- | --------------------------------------------------- |
+| taskId, kind, params, status, phase, progress | всегда                                              |
+| queuePosition                                 | `0` если running, `1+` если в очереди, иначе `null` |
+| message                                       | при наличии                                         |
+| result                                        | `completed`                                         |
+| error                                         | `failed`                                            |
+| expiresAt, createdAt, updatedAt               | всегда                                              |
 
 `phase`: `queued` \| `preparing` \| `running` \| `finalizing`.
 

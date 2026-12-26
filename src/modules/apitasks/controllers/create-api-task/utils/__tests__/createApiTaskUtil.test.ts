@@ -13,6 +13,21 @@ describe("createApiTaskUtil", () => {
     resetApiTaskQueueForTests();
   });
 
+  it("returns normalized params in accepted task data", async () => {
+    setApiTaskExecutor(async () => undefined);
+    const result = await createApiTaskUtil({
+      kind: "slice-compensation.run",
+      params: { konkName: "Perfect" },
+      userId: "u-params",
+      userRole: RoleType.ADMIN,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.params).toEqual({ konkName: "perfect" });
+    }
+    await ApiTask.deleteMany({ userId: "u-params" });
+  });
+
   it("rejects invalid params for kind", async () => {
     const result = await createApiTaskUtil({
       kind: "sku-slices.skugr-run-today",

@@ -4,6 +4,7 @@ import { getApiTaskQueuePosition } from "./apiTaskQueue.js";
 export type ApiTaskPublicData = {
   taskId: string;
   kind: string;
+  params: Record<string, unknown>;
   status: string;
   phase: string;
   progress: number;
@@ -16,10 +17,18 @@ export type ApiTaskPublicData = {
   updatedAt: string;
 };
 
+function toPublicParams(params: unknown): Record<string, unknown> {
+  if (params && typeof params === "object" && !Array.isArray(params)) {
+    return params as Record<string, unknown>;
+  }
+  return {};
+}
+
 export function toApiTaskPublicData(task: IApiTask): ApiTaskPublicData {
   const data: ApiTaskPublicData = {
     taskId: String(task._id),
     kind: task.kind,
+    params: toPublicParams(task.params),
     status: task.status,
     phase: task.phase,
     progress: task.progress,

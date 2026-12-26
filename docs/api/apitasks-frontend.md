@@ -6,8 +6,9 @@
 2. Ответ **202** с `taskId` и `pollIntervalMs`.
 3. Редирект/ссылка на страницу списка задач или детали задачи.
 4. Поллинг `GET /api/apitasks/:id` (или список) пока статус не финальный: `completed` | `failed` | `cancelled` | `expired`.
-5. На детали показать `progress`, `phase`, `message`; при `completed` — `result`; при `failed` — `error`.
+5. На детали показать `progress`, `phase`, `message`, `params`; при `completed` — `result`; при `failed` — `error`.
 6. Кнопка «Отменить» — `DELETE /api/apitasks/:id` только для `queued`/`running`.
+7. Retry failed-задачи — снова `POST /api/apitasks` с тем же `kind` и `params` из GET/list, не с пустым объектом.
 
 ## 410 на старых URL
 

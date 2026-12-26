@@ -16,8 +16,8 @@ describe("cancelApiTaskUtil", () => {
     setApiTaskExecutor(async () => undefined);
     const task = await ApiTask.create({
       userId: "u1",
-      kind: "grabo-skus.sync",
-      params: {},
+      kind: "slice-compensation.run",
+      params: { konkName: "perfect" },
       status: "queued",
       expiresAt: new Date(Date.now() + 60_000),
     });
@@ -30,6 +30,7 @@ describe("cancelApiTaskUtil", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.status).toBe("cancelled");
+      expect(result.data.params).toEqual({ konkName: "perfect" });
     }
   });
 

@@ -22,6 +22,7 @@ describe("postSkuSliceFillHolesController", () => {
       data: {
         taskId: "task-1",
         kind: "sku-slices.fill-holes.run",
+        params: {},
         status: "queued",
         phase: "queued",
         progress: 0,
