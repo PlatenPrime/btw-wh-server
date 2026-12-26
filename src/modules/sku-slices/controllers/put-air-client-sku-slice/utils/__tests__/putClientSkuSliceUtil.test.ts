@@ -143,4 +143,30 @@ describe("putClientSkuSliceUtil", () => {
       price: 1.5,
     });
   });
+
+  it("saves -1/-1 for HTTP 404 without parsing HTML", async () => {
+    const result = await putClientSkuSliceUtil(
+      {
+        ...input,
+        html: `<html><body><span data-qaid="presence_data">В наявності</span></body></html>`,
+        cart: { quantity: 0, graphqlPrice: null },
+        httpStatus: 404,
+      },
+      now,
+    );
+
+    expect(readPromUaClientSliceFromHtml).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: true,
+      status: "saved",
+      date: sliceDate,
+      productId: "balun-1",
+      stock: -1,
+      price: -1,
+    });
+    expect(upsertDayPoint).toHaveBeenCalledWith("balun", "balun-1", sliceDate, {
+      stock: -1,
+      price: -1,
+    });
+  });
 });

@@ -14,6 +14,7 @@ import { isSkuSliceDataKeyFilled } from "../../../utils/isSkuSliceDataKeyFilled.
 import { getDayPoint, upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
 import { ensureSkuSliceDayMeta } from "../../../utils/skuSliceDayMetaStore.js";
 import { isClientSliceIngestKonk } from "../../../../slices/config/clientIngestKonks.js";
+import { isClientSlicePageNotFound } from "../../../utils/isClientSlicePageNotFound.js";
 import { isPromUaCompanySiteKonk } from "../../../../slices/config/promUaCompanySiteKonks.js";
 import { normalizeCompetitorName } from "../../../../slices/config/excludedCompetitors.js";
 
@@ -26,6 +27,7 @@ export type PutClientSkuSliceInput = {
   html: string;
   cart?: PromUaClientCartOutcome;
   date?: Date;
+  httpStatus?: number;
 };
 
 export type PutAirClientSkuSliceResult =
@@ -163,12 +165,18 @@ export async function putClientSkuSliceUtil(
     };
   }
 
-  const parsed = parseClientSliceHtml(konkName, input.html, input.cart);
+  const parsed = isClientSlicePageNotFound({
+    konkName,
+    html: input.html,
+    httpStatus: input.httpStatus,
+  })
+    ? { ok: true as const, stock: -1, price: -1 }
+    : parseClientSliceHtml(konkName, input.html, input.cart);
   if (!parsed.ok) {
     return parsed;
   }
 
-  await maybeSetSkuArtikulIfEmpty(input.skuId, parsed.artikul);
+  await maybeSetSkuArtikulIfEmpty(input.skuId, "artikul" in parsed ? parsed.artikul : undefined);
 
   const sliceDate = resolvedDate.date;
   const dataItem = { stock: parsed.stock, price: parsed.price };
@@ -219,6 +227,7 @@ export async function putAirClientSkuSliceUtil(
       sourceUrl: input.sourceUrl,
       html: input.html,
       date: input.date,
+      httpStatus: input.httpStatus,
     },
     now,
   );

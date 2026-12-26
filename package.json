@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "ci": "npm run format:check && npm run lint && npm run test:run && npm run build"
+    "ci": "npm run format:check && npm run lint && npm run test:run && npm run build",
+    "ci:diff": "node --import tsx src/scripts/ci-diff/runCiDiff.ts"
   },
   "keywords": [],
   "author": "",

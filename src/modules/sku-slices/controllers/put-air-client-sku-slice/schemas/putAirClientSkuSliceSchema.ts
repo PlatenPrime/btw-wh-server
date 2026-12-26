@@ -13,6 +13,7 @@ export const putAirClientSkuSliceSchema = z.object({
     .min(1, "html is required")
     .max(AIR_CLIENT_HTML_MAX_CHARS, "html exceeds maximum length"),
   date: dateStringSchema.optional(),
+  httpStatus: z.number().int().min(100).max(599).optional(),
 });
 
 export type PutAirClientSkuSliceInput = z.infer<typeof putAirClientSkuSliceSchema>;

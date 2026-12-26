@@ -17,6 +17,7 @@ npm run lint         # ESLint
 npm run test:run     # Vitest + MongoDB Memory Server
 npm run test:coverage
 npm run ci           # format:check, lint, test:run, build
+npm run ci:diff      # format/lint/tests по незакоммиченным файлам и зависимостям
 ```
 
 - **Точка входа:** [`src/index.ts`](src/index.ts) — регистрация `/api/*` роутов и запуск `startCronOperations()`.

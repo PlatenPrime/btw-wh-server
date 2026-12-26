@@ -53,7 +53,7 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 ### Client-ingestion для Air, Balun, Dojdevik
 
 1. `GET /client/:konkName/pending` — очередь missing/`-1` среди sliced SKU konk по открытым точкам в months. Air-алиасы `/client/air/*` сохранены.
-2. `PUT /client/:konkName/sku/:skuId` — HTML (для in-stock Prom ещё cart outcome) → запись в months только если ключ отсутствует или `-1`; rollup manufacturer sales после `saved` — асинхронный coalesce.
+2. `PUT /client/:konkName/sku/:skuId` — HTML (для in-stock Prom ещё cart outcome) → запись в months только если ключ отсутствует или `-1`; rollup manufacturer sales после `saved` — асинхронный coalesce. HTTP 404/410 карточки пишут `-1/-1`.
 
 Сервер остаётся парсером: Air читает остаток из HTML, Prom OOS — из HTML, Prom in-stock требует клиентский GraphQL clamp. Server compensation эти три konk не опрашивает.
 

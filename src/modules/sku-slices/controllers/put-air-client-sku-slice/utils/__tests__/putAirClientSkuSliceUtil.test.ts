@@ -130,6 +130,24 @@ describe("putAirClientSkuSliceUtil", () => {
     expect(result).toMatchObject({ ok: false, code: "PARSE_FAILED" });
   });
 
+  it("saves -1/-1 for HTTP 404", async () => {
+    const result = await putAirClientSkuSliceUtil({ ...input, httpStatus: 404 }, now);
+
+    expect(readAirProductFromHtml).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: true,
+      status: "saved",
+      date: sliceDate,
+      productId: "air-1",
+      stock: -1,
+      price: -1,
+    });
+    expect(upsertDayPoint).toHaveBeenCalledWith("air", "air-1", sliceDate, {
+      stock: -1,
+      price: -1,
+    });
+  });
+
   it("saves when filter matches", async () => {
     const result = await putAirClientSkuSliceUtil(input, now);
 

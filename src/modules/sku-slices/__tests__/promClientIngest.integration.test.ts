@@ -199,4 +199,43 @@ describe("Sku-slices Prom client ingestion integration", () => {
       price: 1.46,
     });
   });
+
+  it("200 saves -1/-1 for HTTP 404 product page", async () => {
+    const sku = await Sku.create({
+      konkName: "dojdevik",
+      prodName: "p",
+      productId: "17705910",
+      title: "Gone",
+      url: "https://dojdevik.com.ua/ua/p17705910-naduvnye-shary-pastel.html",
+    });
+    await Skugr.create({
+      konkName: "dojdevik",
+      prodName: "p",
+      title: "g",
+      url: "https://dojdevik.com.ua/ua/g1",
+      isSliced: true,
+      skus: [sku._id],
+    });
+
+    const response = await request(app)
+      .put(`/api/sku-slices/client/dojdevik/sku/${sku._id.toString()}`)
+      .set(createAuthHeader())
+      .send({
+        sourceUrl: "https://dojdevik.com.ua/ua/p17705910-naduvnye-shary-pastel.html",
+        html: `<html><body><span data-qaid="presence_data">В наявності</span></body></html>`,
+        cart: { quantity: 0, graphqlPrice: null },
+        httpStatus: 404,
+      })
+      .expect(200);
+
+    expect(response.body.data).toMatchObject({
+      status: "saved",
+      stock: -1,
+      price: -1,
+    });
+    expect(await getDayPoint("dojdevik", "17705910", toSliceDate(new Date()))).toEqual({
+      stock: -1,
+      price: -1,
+    });
+  });
 });

@@ -126,6 +126,7 @@
 
 - `sourceUrl` (string, URL) — должен совпадать с `Sku.url` (нормализация: без hash, без завершающего `/` у path)
 - `html` (string, 1…2_000_000 символов) — `outerHTML` страницы товара
+- `httpStatus` (опционально) — HTTP код main-frame; `404`/`410` пишут `stock: -1`, `price: -1`
 
 **Ответ 200:**
 
@@ -144,7 +145,7 @@
 
 `saved` — ключ отсутствовал или содержал `-1`; `skipped` — валидное значение уже есть, перезаписи нет.
 
-**Ошибки:** 400 (валидация / не air / не sliced / URL mismatch), 401, 403, 404 (sku не найден), 422 (HTML без валидных stock/price), 500.
+**Ошибки:** 400 (валидация / не air / не sliced / URL mismatch), 401, 403, 404 (sku не найден), 422 (HTML без валидных stock/price; 404/410 витрины — `saved` с `-1/-1`, не 422), 500.
 
 Алиас generic-канала ниже. Для balun/dojdevik использовать `/client/:konkName/...`.
 
@@ -173,8 +174,9 @@
 - `sourceUrl` (string, URL) — совпадает с `Sku.url`
 - `html` (string, 1…2_000_000)
 - `cart` (опционально) `{ quantity: number ≥ 0, graphqlPrice: number ≥ 0 | null }` — обязателен для in-stock Prom; для Air не используется
+- `httpStatus` (опционально) — HTTP код main-frame; `404`/`410` пишут `stock: -1`, `price: -1`
 
-OOS Prom с ценой в HTML пишется как `stock: 0` без `cart`. In-stock без `cart` — 422 `CART_REQUIRED`. Dojdevik нормализует пачки в штуки тем же парсером, что серверный stock.
+OOS Prom с ценой в HTML пишется как `stock: 0` без `cart`. In-stock без `cart` — 422 `CART_REQUIRED`. Dojdevik нормализует пачки в штуки тем же парсером, что серверный stock. 404/410 витрины — `saved` с `-1/-1`, не 422.
 
 **Ответ 200:** как у Air PUT.
 

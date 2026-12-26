@@ -159,6 +159,40 @@ describe("Sku-slices air client ingestion integration", () => {
       expect(response.body.code).toBe("URL_MISMATCH");
     });
 
+    it("200 saves -1/-1 when httpStatus is 404", async () => {
+      const sku = await Sku.create({
+        konkName: "air",
+        prodName: "p",
+        productId: "air-gone",
+        title: "Gone",
+        url: "https://airballoons.com.ua/ua/product/gone",
+      });
+      await Skugr.create({
+        konkName: "air",
+        prodName: "p",
+        title: "g",
+        url: "https://airballoons.com.ua/g",
+        isSliced: true,
+        skus: [sku._id],
+      });
+
+      const response = await request(app)
+        .put(`/api/sku-slices/client/air/sku/${sku._id.toString()}`)
+        .set(createAuthHeader())
+        .send({
+          sourceUrl: "https://airballoons.com.ua/ua/product/gone",
+          html: "<html><body>Помилка 404</body></html>",
+          httpStatus: 404,
+        })
+        .expect(200);
+
+      expect(response.body.data).toMatchObject({
+        status: "saved",
+        stock: -1,
+        price: -1,
+      });
+    });
+
     it("422 when html cannot be parsed", async () => {
       const sku = await Sku.create({
         konkName: "air",

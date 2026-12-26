@@ -14,6 +14,7 @@ export const putClientSkuSliceController = async (req: Request, res: Response): 
     html: req.body?.html,
     cart: req.body?.cart,
     date: req.body?.date,
+    httpStatus: req.body?.httpStatus,
   });
   if (!parseResult.success) {
     res.status(400).json({

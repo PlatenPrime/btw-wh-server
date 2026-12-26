@@ -50,4 +50,8 @@ describe("putAirClientSkuSliceSchema", () => {
     const result = putAirClientSkuSliceSchema.safeParse({ ...valid, date: "2026-07-26" });
     expect(result.success).toBe(true);
   });
+
+  it("accepts optional httpStatus", () => {
+    expect(putAirClientSkuSliceSchema.safeParse({ ...valid, httpStatus: 404 }).success).toBe(true);
+  });
 });

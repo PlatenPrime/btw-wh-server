@@ -100,4 +100,36 @@ describe("putAirClientSkuSliceController", () => {
       },
     });
   });
+
+  it("forwards httpStatus to util", async () => {
+    const date = new Date("2026-07-26T00:00:00.000Z");
+    vi.mocked(putAirClientSkuSliceUtil).mockResolvedValue({
+      ok: true,
+      status: "saved",
+      date,
+      productId: "air-1",
+      stock: -1,
+      price: -1,
+    });
+
+    const req = {
+      params: { skuId },
+      body: {
+        sourceUrl: "https://airballoons.com.ua/ua/product/gone",
+        html: "<html><body>Помилка 404</body></html>",
+        httpStatus: 404,
+      },
+    } as never;
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await putAirClientSkuSliceController(req, res as never);
+
+    expect(putAirClientSkuSliceUtil).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skuId,
+        httpStatus: 404,
+      }),
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
 });

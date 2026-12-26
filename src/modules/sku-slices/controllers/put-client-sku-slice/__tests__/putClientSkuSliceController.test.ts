@@ -108,6 +108,38 @@ describe("putClientSkuSliceController", () => {
     });
   });
 
+  it("forwards httpStatus to util", async () => {
+    const date = new Date("2026-07-26T00:00:00.000Z");
+    vi.mocked(putClientSkuSliceUtil).mockResolvedValue({
+      ok: true,
+      status: "saved",
+      date,
+      productId: "dojdevik-1",
+      stock: -1,
+      price: -1,
+    });
+    const req = {
+      params: { konkName: "dojdevik", skuId },
+      body: {
+        sourceUrl: "https://dojdevik.com.ua/ua/p17705910-naduvnye-shary-pastel.html",
+        html: `<html><body><span data-qaid="presence_data">В наявності</span></body></html>`,
+        httpStatus: 404,
+      },
+    } as never;
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await putClientSkuSliceController(req, res as never);
+
+    expect(putClientSkuSliceUtil).toHaveBeenCalledWith(
+      expect.objectContaining({
+        konkName: "dojdevik",
+        skuId,
+        httpStatus: 404,
+      }),
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
   it("200 on skipped uses skip message", async () => {
     const date = new Date("2026-07-26T00:00:00.000Z");
     vi.mocked(putClientSkuSliceUtil).mockResolvedValue({

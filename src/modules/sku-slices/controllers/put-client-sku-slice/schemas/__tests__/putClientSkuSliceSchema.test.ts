@@ -52,4 +52,8 @@ describe("putClientSkuSliceSchema", () => {
   it("rejects invalid date", () => {
     expect(putClientSkuSliceSchema.safeParse({ ...valid, date: "26.07.2026" }).success).toBe(false);
   });
+
+  it("accepts optional httpStatus", () => {
+    expect(putClientSkuSliceSchema.safeParse({ ...valid, httpStatus: 404 }).success).toBe(true);
+  });
 });

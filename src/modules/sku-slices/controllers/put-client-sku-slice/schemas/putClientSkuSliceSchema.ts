@@ -27,6 +27,7 @@ export const putClientSkuSliceSchema = z.object({
     .max(AIR_CLIENT_HTML_MAX_CHARS, "html exceeds maximum length"),
   cart: cartSchema.optional(),
   date: dateStringSchema.optional(),
+  httpStatus: z.number().int().min(100).max(599).optional(),
 });
 
 export type PutClientSkuSliceSchemaInput = z.infer<typeof putClientSkuSliceSchema>;
