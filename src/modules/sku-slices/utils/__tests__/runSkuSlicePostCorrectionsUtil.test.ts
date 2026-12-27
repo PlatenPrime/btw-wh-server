@@ -44,32 +44,48 @@ describe("runSkuSlicePostCorrectionsUtil", () => {
       dateFrom: new Date("2026-04-02T00:00:00.000Z"),
       dateTo: new Date("2026-04-03T00:00:00.000Z"),
       apply: false,
-      rollupKonkNames: ["air"],
+      rollupKonkNames: ["air", "balun"],
     });
 
     expect(result.days).toHaveLength(2);
     expect(reviewPackFlipsUtil).toHaveBeenCalledTimes(2 * packFlipAutoApplyKonks.length);
     expect(afterSkuSliceStockMutation).toHaveBeenCalledTimes(2);
+    expect(afterSkuSliceStockMutation).not.toHaveBeenCalledWith(
+      expect.objectContaining({ konkName: "balun" }),
+    );
     expect(result.errors).toEqual([]);
     expect(result.days[0]).not.toHaveProperty("balun");
     expect(result.days[0]).not.toHaveProperty("svbum");
   });
 
-  it("when konkName=balun only rollups balun (no pack-flip)", async () => {
+  it("when konkName=svbum only rollups svbum (no pack-flip)", async () => {
+    const result = await runSkuSlicePostCorrectionsUtil({
+      dateFrom: new Date("2026-04-02T00:00:00.000Z"),
+      dateTo: new Date("2026-04-03T00:00:00.000Z"),
+      apply: true,
+      konkName: "svbum",
+      rollupKonkNames: ["air", "svbum"],
+    });
+
+    expect(result.konkName).toBe("svbum");
+    expect(reviewPackFlipsUtil).not.toHaveBeenCalled();
+    expect(afterSkuSliceStockMutation).toHaveBeenCalledTimes(2);
+    expect(afterSkuSliceStockMutation).toHaveBeenCalledWith(
+      expect.objectContaining({ konkName: "svbum" }),
+    );
+  });
+
+  it("skips rollup for inactive konkName", async () => {
     const result = await runSkuSlicePostCorrectionsUtil({
       dateFrom: new Date("2026-04-02T00:00:00.000Z"),
       dateTo: new Date("2026-04-03T00:00:00.000Z"),
       apply: true,
       konkName: "balun",
-      rollupKonkNames: ["air", "balun", "svbum"],
+      rollupKonkNames: ["air", "balun"],
     });
 
     expect(result.konkName).toBe("balun");
-    expect(reviewPackFlipsUtil).not.toHaveBeenCalled();
-    expect(afterSkuSliceStockMutation).toHaveBeenCalledTimes(2);
-    expect(afterSkuSliceStockMutation).toHaveBeenCalledWith(
-      expect.objectContaining({ konkName: "balun" }),
-    );
+    expect(afterSkuSliceStockMutation).not.toHaveBeenCalled();
   });
 
   it("when konkName=svbum only rollups svbum", async () => {

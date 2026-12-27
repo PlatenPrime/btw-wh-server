@@ -52,4 +52,26 @@ describe("updateSkugrByIdUtil", () => {
 
     expect(updated?.isSliced).toBe(false);
   });
+
+  it("updates and clears pageUrl", async () => {
+    const created = await Skugr.create({
+      konkName: "k",
+      prodName: "p",
+      title: "Old",
+      url: "https://k.com/old-3",
+      skus: [],
+    });
+
+    const updated = await updateSkugrByIdUtil({
+      id: created._id.toString(),
+      pageUrl: "https://k.com/page",
+    });
+    expect(updated?.pageUrl).toBe("https://k.com/page");
+
+    const cleared = await updateSkugrByIdUtil({
+      id: created._id.toString(),
+      pageUrl: "",
+    });
+    expect(cleared?.pageUrl).toBe("");
+  });
 });

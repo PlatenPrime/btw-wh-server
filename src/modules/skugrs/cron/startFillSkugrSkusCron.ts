@@ -4,8 +4,6 @@ import { formatFillSkugrSkusReport } from "../../../cron/analytics-notifications
 import { sendCronAnalyticsReport } from "../../../cron/analytics-notifications/sendCronAnalyticsReport.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import { isOriginBlockedError } from "../../browser/utils/browserOriginBlockedError.js";
-import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
-import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
 import { summarizeBrowserError } from "../../browser/utils/browserRequest.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import {
@@ -15,6 +13,7 @@ import {
 } from "../../slices/utils/competitorScrapeThrottle.js";
 import { delay } from "../../../utils/delay.js";
 import { isServerSkugrFillDisabled } from "../config/isServerSkugrFillDisabled.js";
+import { isInactiveCompetitor } from "../../slices/config/inactiveCompetitors.js";
 import { Skugr } from "../models/Skugr.js";
 import { fillSkugrSkusFromBrowserUtil } from "../utils/fillSkugrSkusFromBrowserUtil.js";
 
@@ -82,7 +81,6 @@ export function startFillSkugrSkusCron(): CronJob {
         let successCount = 0;
         let errorCount = 0;
         let airOriginBlocked = false;
-        let promRateLimited = false;
 
         for (const [index, skugr] of skugrs.entries()) {
           const skugrId = String(skugr._id);
@@ -90,7 +88,7 @@ export function startFillSkugrSkusCron(): CronJob {
           const normalizedKonk = normalizeCompetitorName(konkName);
           const isLast = index >= skugrs.length - 1;
 
-          if (isServerSkugrFillDisabled(konkName)) {
+          if (isInactiveCompetitor(konkName) || isServerSkugrFillDisabled(konkName)) {
             log.info(
               { skugrId, konkName, index: index + 1, total: skugrs.length },
               "skugr refill skipped (server fill disabled)",
@@ -102,14 +100,6 @@ export function startFillSkugrSkusCron(): CronJob {
             log.warn(
               { skugrId, index: index + 1, total: skugrs.length },
               "skugr refill air group skipped after origin block",
-            );
-            continue;
-          }
-
-          if (promRateLimited && isPromUaCompanySiteKonk(konkName)) {
-            log.warn(
-              { skugrId, konkName, index: index + 1, total: skugrs.length },
-              "skugr refill prom group skipped after rate limit",
             );
             continue;
           }
@@ -154,18 +144,10 @@ export function startFillSkugrSkusCron(): CronJob {
                 "skugr refill air groups aborted after origin block",
               );
             }
-
-            if (isPromUaRateLimitedError(error) && isPromUaCompanySiteKonk(konkName)) {
-              promRateLimited = true;
-              log.error({ konkName, skugrId }, "skugr refill prom groups aborted after rate limit");
-            }
           }
 
           if (!isLast && konkName.length > 0) {
             if (airOriginBlocked && normalizedKonk === "air") {
-              continue;
-            }
-            if (promRateLimited && isPromUaCompanySiteKonk(konkName)) {
               continue;
             }
             await delayBetweenSkugrGroups({
@@ -177,7 +159,7 @@ export function startFillSkugrSkusCron(): CronJob {
         }
 
         log.info(
-          { successCount, errorCount, total: skugrs.length, airOriginBlocked, promRateLimited },
+          { successCount, errorCount, total: skugrs.length, airOriginBlocked },
           "skugr refill finished",
         );
         await sendCronAnalyticsReport(

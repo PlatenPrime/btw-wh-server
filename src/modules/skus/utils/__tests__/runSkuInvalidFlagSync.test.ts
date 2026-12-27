@@ -100,4 +100,20 @@ describe("runSkuInvalidFlagSync", () => {
     const fresh = await Sku.findById(sku._id).lean();
     expect(fresh?.isInvalid).toBe(false);
   });
+
+  it("does not change isInvalid for inactive competitors", async () => {
+    const sku = await Sku.create({
+      konkName: "balun",
+      prodName: "p",
+      productId: "balun-keep",
+      title: "T",
+      url: "https://example.com/balun-keep",
+      isInvalid: true,
+    });
+
+    const result = await runSkuInvalidFlagSync(new Date("2026-03-10T12:00:00.000Z"));
+    expect(result.konkCount).toBe(0);
+    const fresh = await Sku.findById(sku._id).lean();
+    expect(fresh?.isInvalid).toBe(true);
+  });
 });

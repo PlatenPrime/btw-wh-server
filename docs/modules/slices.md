@@ -11,12 +11,13 @@
 | Файл                                                                                                | Назначение                                                                               |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | [`config/excludedCompetitors.ts`](../../src/modules/slices/config/excludedCompetitors.ts)           | Списки конкурентов: primary cron + compensation-only (`compensationExcludedCompetitors`) |
-| [`config/clientIngestKonks.ts`](../../src/modules/slices/config/clientIngestKonks.ts)               | Konks client-ingest срезов и fill: `air`, `balun`, `dojdevik`                            |
+| [`config/inactiveCompetitors.ts`](../../src/modules/slices/config/inactiveCompetitors.ts)           | Полная заморозка: сейчас `balun`, `dojdevik`                                             |
+| [`config/clientIngestKonks.ts`](../../src/modules/slices/config/clientIngestKonks.ts)               | Konks client-ingest срезов и fill: только `air`                                          |
 | [`config/sliceRotationByKonk.ts`](../../src/modules/slices/config/sliceRotationByKonk.ts)           | Per-konk цикл среза (rotation): сколько дней и какой bucket сегодня                      |
 | [`config/competitorScrapeProfiles.ts`](../../src/modules/slices/config/competitorScrapeProfiles.ts) | Throttle-профили скрапинга по konk и типу run                                            |
-| [`config/promUaCompanySiteKonks.ts`](../../src/modules/slices/config/promUaCompanySiteKonks.ts)     | Prom company site konks (`balun`, `dojdevik`) на общем Railway IP                        |
-| [`config/promUaScrapeThrottle.ts`](../../src/modules/slices/config/promUaScrapeThrottle.ts)         | Лимиты Prom: 700 SKU/час, коридор 600–800, gap HTTP 300 мс                               |
-| [`utils/delayAfterSkuFetch.ts`](../../src/modules/slices/utils/delayAfterSkuFetch.ts)               | Пауза после SKU: Prom — adaptive cycle, остальные — skuSlice jitter                      |
+| [`config/promUaCompanySiteKonks.ts`](../../src/modules/slices/config/promUaCompanySiteKonks.ts)     | Идентификатор платформы Prom company site (`balun`, `dojdevik`); write-пути их не гоняют |
+| [`utils/delayAfterSkuFetch.ts`](../../src/modules/slices/utils/delayAfterSkuFetch.ts)               | Пауза после SKU: skuSlice jitter из scrape-профилей                                      |
+| [`utils/inactiveCompetitorError.ts`](../../src/modules/slices/utils/inactiveCompetitorError.ts)     | `InactiveCompetitorError` / `INACTIVE_COMPETITOR` для write-путей                        |
 | [`config/packFlipAutoApplyKonks.ts`](../../src/modules/slices/config/packFlipAutoApplyKonks.ts)     | Конкуренты, для которых sku-slices cron делает pack-flip review с записью                |
 | [`utils/sliceRotation.ts`](../../src/modules/slices/utils/sliceRotation.ts)                         | Bucket по `productId`, dayIndex по дате среза                                            |
 | [`utils/competitorScrapeThrottle.ts`](../../src/modules/slices/utils/competitorScrapeThrottle.ts)   | Resolve профилей и задержки между unit/page/group                                        |
@@ -33,13 +34,13 @@
 
 Конфиг `excludedCompetitors` задаёт списки для **primary cron** срезов:
 
-- `skuSlices` — `yumi`.
+- `skuSlices` — `yumi`, `balun`, `dojdevik`.
 
-Air, Balun и Dojdevik в primary cron не исключаются: при idle ночной прогон пишет `-1/-1` без сети, хвост дозаполняет client-ingestion. Yumi-skip здесь не используется — иначе точки дня не появятся.
+Yumi остаётся слабым исключением: live/fill/invalid у него не меняются. Balun и dojdevik дополнительно в `inactiveCompetitors`: сервер не пишет срезы, не ставит `-1`, не крутит compensation/invalid/ingest/fill и не мутирует уже лежащую историю. Чтение каталога и GET срезов/отчётов по Mongo остаётся.
 
-Отдельно `compensationExcludedCompetitors` + `getCompensationExcludedCompetitorSet` — union с cron-списком **только для компенсации**. Сейчас туда входят `air`, `balun`, `dojdevik`: серверный idle, повторный опрос с Railway писал бы `-1`; хвост дозаполняется через client-ingestion.
+Отдельно `compensationExcludedCompetitors` + `getCompensationExcludedCompetitorSet` — union с cron-списком **только для компенсации**. Compensation-only сейчас `air` (серверный idle, хвост через client-ingest). Balun и dojdevik попадают в union через primary list.
 
-Имена нормализуются через `normalizeCompetitorName` (trim + lowercase). Primary cron смотрит только `excludedCompetitors`; compensation — union.
+Имена нормализуются через `normalizeCompetitorName` (trim + lowercase). Primary cron смотрит только `excludedCompetitors`; compensation — union. Write-пути inactive проверяют `isInactiveCompetitor`.
 
 ### Контракт `-1`
 
@@ -66,7 +67,7 @@ Per-konk цикл в `sliceRotationByKonk` (сейчас пусто: Air без 
 
 `competitorScrapeProfiles` + `competitorScrapeThrottle` — единый источник jitter/pause для SKU-срезов, weekly skugr fill и group-pages pagination. Per-konk override в config map; runner'ы вызывают resolver, не hardcode `if (air)`.
 
-Prom company site (`balun`, `dojdevik`) сидит на одном Railway IP. HTTP к Prom идёт через process-wide serial gate. Между SKU runner вызывает `delayAfterSkuFetch`: каждый цикл берётся из джиттера 4.5–6 с (коридор 600–800 SKU/час, ориентир среднего 700). При `PROMUA_IDLE_MODE` паузы нет: pending точки быстро получают `-1/-1`, filled не затираются. Ночной sku-slices cron гоняет эти два konk последовательно. Первый HTTP 429 обрывает run, хвост не пишется `-1`.
+`delayAfterSkuFetch` ставит паузу skuSlice jitter из профиля konk. Inactive Prom konks в срезы не входят, scrape-pace для них не вызывается.
 
 ### Pack-flip
 

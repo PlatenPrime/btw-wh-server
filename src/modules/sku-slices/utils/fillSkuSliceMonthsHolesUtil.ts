@@ -11,6 +11,7 @@ import {
   type SkuSliceHoleFillWriteWindow,
 } from "./fillSkuSliceMonthHoles.js";
 import { toSliceMonthDate } from "./skuSliceMonthKeys.js";
+import { isInactiveCompetitor } from "../../slices/config/inactiveCompetitors.js";
 
 export const FILL_SKU_SLICE_MONTH_HOLES_BATCH_SIZE = 200;
 
@@ -108,11 +109,14 @@ function buildHoleFillOps(
 }
 
 async function listKonkNames(konkName?: string): Promise<string[]> {
-  if (konkName) return [konkName];
+  if (konkName) {
+    return isInactiveCompetitor(konkName) ? [] : [konkName];
+  }
   const raw = await SkuSliceMonth.distinct("konkName");
   return raw
     .filter((k): k is string => typeof k === "string" && k.trim().length > 0)
     .map((k) => k.trim())
+    .filter((k) => !isInactiveCompetitor(k))
     .sort();
 }
 

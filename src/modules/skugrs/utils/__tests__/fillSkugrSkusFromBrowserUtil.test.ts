@@ -262,7 +262,7 @@ describe("fillSkugrSkusFromBrowserUtil", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("throws CLIENT_INGEST_REQUIRED for balun when Prom idle and does not fetch", async () => {
+  it("throws INACTIVE_COMPETITOR for balun and does not fetch", async () => {
     const skugr = await Skugr.create({
       konkName: "balun",
       prodName: "acme",
@@ -272,13 +272,13 @@ describe("fillSkugrSkusFromBrowserUtil", () => {
     });
 
     await expect(fillSkugrSkusFromBrowserUtil(skugr._id.toString())).rejects.toMatchObject({
-      name: "ServerSkugrFillDisabledError",
-      code: "CLIENT_INGEST_REQUIRED",
+      name: "InactiveCompetitorError",
+      code: "INACTIVE_COMPETITOR",
     });
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("throws CLIENT_INGEST_REQUIRED for dojdevik when Prom idle and does not fetch", async () => {
+  it("throws INACTIVE_COMPETITOR for dojdevik and does not fetch", async () => {
     const skugr = await Skugr.create({
       konkName: "dojdevik",
       prodName: "acme",
@@ -288,8 +288,8 @@ describe("fillSkugrSkusFromBrowserUtil", () => {
     });
 
     await expect(fillSkugrSkusFromBrowserUtil(skugr._id.toString())).rejects.toMatchObject({
-      name: "ServerSkugrFillDisabledError",
-      code: "CLIENT_INGEST_REQUIRED",
+      name: "InactiveCompetitorError",
+      code: "INACTIVE_COMPETITOR",
     });
     expect(mockFetch).not.toHaveBeenCalled();
   });

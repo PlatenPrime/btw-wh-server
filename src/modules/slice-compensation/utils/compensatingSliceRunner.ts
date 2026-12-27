@@ -1,8 +1,6 @@
 import { delay } from "../../../utils/delay.js";
 import { jitterMs } from "../../../utils/jitterMs.js";
 import { resolveSkuSliceRequestJitterMs } from "../../sku-reporting/constants/skuSliceRequestJitterMs.js";
-import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
-import { delayAfterSkuFetch } from "../../slices/utils/delayAfterSkuFetch.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import { logModuleInfo } from "../../../logging/logModuleError.js";
 
@@ -88,7 +86,6 @@ export async function runCompensatingSliceRefetchLoop(
       konkName: work.konkName,
       dataKey: work.dataKey,
     });
-    const startedAt = Date.now();
     const stats = await processItem(work);
     logModuleInfo("slice-compensation", "compensating slice refetch item done", {
       index: i + 1,
@@ -105,8 +102,6 @@ export async function runCompensatingSliceRefetchLoop(
       throwIfAborted(options.signal);
       if (options.jitterOverride) {
         await delay(jitterMs(options.jitterOverride.minMs, options.jitterOverride.maxMs));
-      } else if (isPromUaCompanySiteKonk(work.konkName)) {
-        await delayAfterSkuFetch(work.konkName, startedAt);
       } else {
         const next = queue[i + 1]!;
         const range = resolveSkuSliceRequestJitterMs(next.konkName);

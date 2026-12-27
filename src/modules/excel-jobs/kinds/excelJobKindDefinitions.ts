@@ -144,6 +144,12 @@ export const EXCEL_JOB_KIND_DEFINITIONS: Record<ExcelJobKind, ExcelJobKindDefini
     schema: emptyExcelJobParamsSchema,
     oldPath: "GET /api/grabo-skus/excel",
   },
+  "skugrs-export": {
+    kind: "skugrs-export",
+    minRole: RoleType.ADMIN,
+    schema: emptyExcelJobParamsSchema,
+    oldPath: "n/a",
+  },
 };
 
 export function getExcelJobKindDefinition(kind: string): ExcelJobKindDefinition | undefined {

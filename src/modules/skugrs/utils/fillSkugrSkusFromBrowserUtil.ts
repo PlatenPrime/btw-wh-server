@@ -1,4 +1,5 @@
 import { fetchGroupProductsByKonkName } from "../../browser/group-products/fetchGroupProductsByKonkName.js";
+import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
 import { isServerSkugrFillDisabled } from "../config/isServerSkugrFillDisabled.js";
 import { Skugr } from "../models/Skugr.js";
 import { ServerSkugrFillDisabledError } from "./serverSkugrFillDisabledError.js";
@@ -20,6 +21,8 @@ export async function fillSkugrSkusFromBrowserUtil(
   if (!skugr) {
     return null;
   }
+
+  throwIfInactiveCompetitor(skugr.konkName);
 
   if (isServerSkugrFillDisabled(skugr.konkName)) {
     throw new ServerSkugrFillDisabledError(skugr.konkName);

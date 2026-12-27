@@ -23,6 +23,16 @@ describe("postSkuSliceFillHolesSchema", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("rejects inactive konkName", () => {
+    expect(
+      postSkuSliceFillHolesSchema.safeParse({
+        dateFrom: "2026-09-01",
+        dateTo: "2026-09-02",
+        konkName: "dojdevik",
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects inverted range, empty konkName and unknown fields", () => {
     expect(
       postSkuSliceFillHolesSchema.safeParse({

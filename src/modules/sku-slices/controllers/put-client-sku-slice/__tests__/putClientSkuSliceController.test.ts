@@ -10,7 +10,7 @@ import { putClientSkuSliceUtil } from "../../put-air-client-sku-slice/utils/putA
 describe("putClientSkuSliceController", () => {
   const skuId = "507f1f77bcf86cd799439011";
   const body = {
-    sourceUrl: "https://balun.com.ua/ua/p1-x.html",
+    sourceUrl: "https://air.com.ua/ua/p1-x.html",
     html: "<html>ok</html>",
     cart: { quantity: 4, graphqlPrice: 1.2 },
   };
@@ -35,7 +35,7 @@ describe("putClientSkuSliceController", () => {
       code: "SKU_NOT_FOUND",
       message: "Sku not found",
     });
-    const req = { params: { konkName: "balun", skuId }, body } as never;
+    const req = { params: { konkName: "air", skuId }, body } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await putClientSkuSliceController(req, res as never);
@@ -48,7 +48,7 @@ describe("putClientSkuSliceController", () => {
       code: "CART_REQUIRED",
       message: "In-stock Prom page requires cart outcome",
     });
-    const req = { params: { konkName: "balun", skuId }, body } as never;
+    const req = { params: { konkName: "air", skuId }, body } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await putClientSkuSliceController(req, res as never);
@@ -65,7 +65,7 @@ describe("putClientSkuSliceController", () => {
       code: "KONK_MISMATCH",
       message: "Sku competitor does not match client ingest konk",
     });
-    const req = { params: { konkName: "balun", skuId }, body } as never;
+    const req = { params: { konkName: "air", skuId }, body } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await putClientSkuSliceController(req, res as never);
@@ -78,17 +78,17 @@ describe("putClientSkuSliceController", () => {
       ok: true,
       status: "saved",
       date,
-      productId: "balun-1",
+      productId: "air-1",
       stock: 4,
       price: 1.2,
     });
-    const req = { params: { konkName: "balun", skuId }, body } as never;
+    const req = { params: { konkName: "air", skuId }, body } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await putClientSkuSliceController(req, res as never);
 
     expect(putClientSkuSliceUtil).toHaveBeenCalledWith({
-      konkName: "balun",
+      konkName: "air",
       skuId,
       sourceUrl: body.sourceUrl,
       html: body.html,
@@ -101,23 +101,14 @@ describe("putClientSkuSliceController", () => {
       data: {
         status: "saved",
         date,
-        productId: "balun-1",
+        productId: "air-1",
         stock: 4,
         price: 1.2,
       },
     });
   });
 
-  it("forwards httpStatus to util", async () => {
-    const date = new Date("2026-07-26T00:00:00.000Z");
-    vi.mocked(putClientSkuSliceUtil).mockResolvedValue({
-      ok: true,
-      status: "saved",
-      date,
-      productId: "dojdevik-1",
-      stock: -1,
-      price: -1,
-    });
+  it("400 for inactive dojdevik", async () => {
     const req = {
       params: { konkName: "dojdevik", skuId },
       body: {
@@ -130,9 +121,34 @@ describe("putClientSkuSliceController", () => {
 
     await putClientSkuSliceController(req, res as never);
 
+    expect(putClientSkuSliceUtil).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+
+  it("forwards httpStatus to util", async () => {
+    const date = new Date("2026-07-26T00:00:00.000Z");
+    vi.mocked(putClientSkuSliceUtil).mockResolvedValue({
+      ok: true,
+      status: "saved",
+      date,
+      productId: "air-1",
+      stock: -1,
+      price: -1,
+    });
+    const req = {
+      params: { konkName: "air", skuId },
+      body: {
+        ...body,
+        httpStatus: 404,
+      },
+    } as never;
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await putClientSkuSliceController(req, res as never);
+
     expect(putClientSkuSliceUtil).toHaveBeenCalledWith(
       expect.objectContaining({
-        konkName: "dojdevik",
+        konkName: "air",
         skuId,
         httpStatus: 404,
       }),
@@ -146,11 +162,11 @@ describe("putClientSkuSliceController", () => {
       ok: true,
       status: "skipped",
       date,
-      productId: "balun-1",
+      productId: "air-1",
       stock: 4,
       price: 1.2,
     });
-    const req = { params: { konkName: "balun", skuId }, body } as never;
+    const req = { params: { konkName: "air", skuId }, body } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await putClientSkuSliceController(req, res as never);

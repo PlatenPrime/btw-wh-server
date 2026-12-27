@@ -11,6 +11,7 @@ import {
 } from "../../slices/utils/detectPackFlipSpike.js";
 import type { ISkuSliceDataItem } from "../models/skuSliceTypes.js";
 import { loadDayMapsForKonkDates, upsertDayPoint } from "./skuSliceMonthStore.js";
+import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
 
 export type PackFlipFinding = {
   productId: string;
@@ -164,6 +165,9 @@ export async function reviewPackFlipsUtil(
   input: ReviewPackFlipsInput,
 ): Promise<PackFlipReviewResult> {
   const konkName = input.konkName;
+  if (input.apply) {
+    throwIfInactiveCompetitor(konkName);
+  }
   const dates = [...input.dates]
     .map((d) => addUtcDays(d, 0))
     .sort((a, b) => a.getTime() - b.getTime());

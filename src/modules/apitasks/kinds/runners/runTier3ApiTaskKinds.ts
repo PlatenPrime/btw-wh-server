@@ -15,6 +15,7 @@ import {
   throwIfAborted,
   type ApiTaskKindRunner,
 } from "../apiTaskRunTypes.js";
+import { isInactiveCompetitorError } from "../../../slices/utils/inactiveCompetitorError.js";
 
 export const runRecalculatePalletsSectors: ApiTaskKindRunner = async (_params, options) => {
   throwIfAborted(options?.signal);
@@ -116,7 +117,15 @@ export const runDeleteKonkInvalidSkus: ApiTaskKindRunner = async (params, option
   }
   throwIfAborted(options?.signal);
   options?.onProgress?.(0, 1, "Deleting invalid SKUs");
-  const result = await deleteKonkInvalidSkusUtil(parsed.data.konkName);
+  let result;
+  try {
+    result = await deleteKonkInvalidSkusUtil(parsed.data.konkName);
+  } catch (error) {
+    if (isInactiveCompetitorError(error)) {
+      return failApiTaskRun(error.message);
+    }
+    throw error;
+  }
   options?.onProgress?.(1, 1, "Done");
   if (options?.userId) {
     await createEventUtil({

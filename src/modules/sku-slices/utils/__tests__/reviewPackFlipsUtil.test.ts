@@ -188,6 +188,37 @@ describe("reviewPackFlipsUtil", () => {
     expect(result.patched).toEqual([expect.objectContaining({ productId: "air-1", factor: 2 })]);
   });
 
+  it("rejects apply for inactive competitor without writing", async () => {
+    await seedSkuSliceMonthDay("dojdevik", D0, { "doj-1": { stock: 100, price: 100 } });
+    await seedSkuSliceMonthDay("dojdevik", D1, { "doj-1": { stock: 10000, price: 1 } });
+    await seedSkuSliceMonthDay("dojdevik", D2, { "doj-1": { stock: 100, price: 100 } });
+
+    await expect(
+      reviewPackFlipsUtil({
+        dates: [D0, D1, D2],
+        apply: true,
+        konkName: "dojdevik",
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
+
+    expect(await getDayPoint("dojdevik", "doj-1", D1)).toEqual({ stock: 10000, price: 1 });
+  });
+
+  it("previews inactive competitor history without apply", async () => {
+    await seedSkuSliceMonthDay("dojdevik", D0, { "doj-1": { stock: 100, price: 100 } });
+    await seedSkuSliceMonthDay("dojdevik", D1, { "doj-1": { stock: 10000, price: 1 } });
+    await seedSkuSliceMonthDay("dojdevik", D2, { "doj-1": { stock: 100, price: 100 } });
+
+    const result = await reviewPackFlipsUtil({
+      dates: [D0, D1, D2],
+      apply: false,
+      konkName: "dojdevik",
+    });
+
+    expect(result.patched).toHaveLength(1);
+    expect(await getDayPoint("dojdevik", "doj-1", D1)).toEqual({ stock: 10000, price: 1 });
+  });
+
   it("returns empty result for empty dates without throwing", async () => {
     const result = await reviewPackFlipsUtil({
       dates: [],

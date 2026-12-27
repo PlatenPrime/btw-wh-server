@@ -37,6 +37,7 @@ Excel-job — это отложенная выгрузка одного файл
 - Selection kinds: либо `skuIds` (≥1, без upper bound), либо `selectAll: true` с фильтрами каталога `search`/`konkName`/`prodName` (XOR). Sales selection добавляет блок часток в XLSX.
 - Multi-SKU kinds (`sku-konk-*`, `sku-skugr-*`, `sku-selection-*`, `sku-skugr-skus-share`) принимают опциональный `includeImages` (default `false`): при `true` слева колонка «Фото» с JPEG-превью до 100×100. Сбой/таймаут картинки — пустая ячейка, job не failed.
 - `sku-skugr-skus-share` не имеет старого URL. Данные — агрегат JSON `skus-sales` за период: строка «Усього», доли штук и выручки; превью только при `includeImages: true`. `sortBy` меняет только порядок SKU-строк.
+- `skugrs-export` не имеет старого URL. Выгружает все товарные группы без фильтров: название, полное имя конкурента, полное имя производителя, `url` группы, число SKU в группе. `pageUrl` в файл не входит. Пустой каталог даёт книгу только с шапкой.
 
 ## Ограничения
 

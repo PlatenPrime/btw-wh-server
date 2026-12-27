@@ -116,6 +116,7 @@ TTL готового файла: 30 минут после `ready`. Download-toke
 | poses-export-stocks     | POST `/api/poses/export-stocks`                     | опционально `sklad`: `merezhi` \| `pogrebi`                                                                                                                                                        |
 | zones-export            | GET `/api/zones/export`                             | `{}`                                                                                                                                                                                               |
 | grabo-skus              | GET `/api/grabo-skus/excel`                         | `{}`                                                                                                                                                                                               |
+| skugrs-export           | n/a (только excel-jobs)                             | `{}`                                                                                                                                                                                               |
 
 Даты — строки `YYYY-MM-DD`. Path-параметры старых URL входят в `params`.
 

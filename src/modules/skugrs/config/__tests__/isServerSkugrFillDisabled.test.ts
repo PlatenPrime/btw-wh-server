@@ -8,7 +8,7 @@ describe("isServerSkugrFillDisabled (AIR_IDLE_MODE on)", () => {
     expect(isServerSkugrFillDisabled(" Air ")).toBe(true);
   });
 
-  it("disables Prom company site konks while PROMUA_IDLE_MODE is on", () => {
+  it("disables inactive Prom company site konks", () => {
     expect(isServerSkugrFillDisabled("balun")).toBe(true);
     expect(isServerSkugrFillDisabled("dojdevik")).toBe(true);
   });

@@ -21,12 +21,22 @@ describe("postSkuSlicePostCorrectionsSchema", () => {
     const parsed = postSkuSlicePostCorrectionsSchema.safeParse({
       dateFrom: "2026-04-01",
       dateTo: "2026-04-03",
-      konkName: " Balun ",
+      konkName: " Air ",
     });
     expect(parsed.success).toBe(true);
     if (parsed.success) {
-      expect(parsed.data.konkName).toBe("balun");
+      expect(parsed.data.konkName).toBe("air");
     }
+  });
+
+  it("rejects inactive konkName", () => {
+    expect(
+      postSkuSlicePostCorrectionsSchema.safeParse({
+        dateFrom: "2026-04-01",
+        dateTo: "2026-04-03",
+        konkName: "balun",
+      }).success,
+    ).toBe(false);
   });
 
   it("rejects empty konkName", () => {

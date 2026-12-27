@@ -40,22 +40,22 @@ describe("correctManualBandSpikesForRangeUtil", () => {
     vi.mocked(materializeSkuSliceSalesDateRange).mockClear();
   });
 
-  it("patches only sandwich product among two for balun band", async () => {
-    await seedKonk("balun", [
-      { date: D0, data: { "balun-spike": { stock: 5, price: 10 } } },
-      { date: D1, data: { "balun-spike": { stock: 9937, price: 10 } } },
-      { date: D2, data: { "balun-spike": { stock: 9937, price: 10 } } },
-      { date: D3, data: { "balun-spike": { stock: 59, price: 10 } } },
+  it("patches only sandwich product among two for air band", async () => {
+    await seedKonk("air", [
+      { date: D0, data: { "air-spike": { stock: 5, price: 10 } } },
+      { date: D1, data: { "air-spike": { stock: 9937, price: 10 } } },
+      { date: D2, data: { "air-spike": { stock: 9937, price: 10 } } },
+      { date: D3, data: { "air-spike": { stock: 59, price: 10 } } },
     ]);
-    await seedKonk("balun", [
-      { date: D0, data: { "balun-calm": { stock: 10, price: 10 } } },
-      { date: D1, data: { "balun-calm": { stock: 12, price: 10 } } },
-      { date: D2, data: { "balun-calm": { stock: 11, price: 10 } } },
-      { date: D3, data: { "balun-calm": { stock: 10, price: 10 } } },
+    await seedKonk("air", [
+      { date: D0, data: { "air-calm": { stock: 10, price: 10 } } },
+      { date: D1, data: { "air-calm": { stock: 12, price: 10 } } },
+      { date: D2, data: { "air-calm": { stock: 11, price: 10 } } },
+      { date: D3, data: { "air-calm": { stock: 10, price: 10 } } },
     ]);
 
     const result = await correctManualBandSpikesForRangeUtil({
-      konkName: "balun",
+      konkName: "air",
       stockMin: 9000,
       stockMax: 11000,
       dateFrom: D1,
@@ -64,13 +64,13 @@ describe("correctManualBandSpikesForRangeUtil", () => {
     });
 
     expect(result.band).toEqual({ min: 9000, max: 11000 });
-    expect(result.konkName).toBe("balun");
-    expect(result.patched.filter((p) => p.productId === "balun-spike")).toEqual([
-      { productId: "balun-spike", date: "2026-09-14", from: 9937, to: 59 },
-      { productId: "balun-spike", date: "2026-09-15", from: 9937, to: 59 },
+    expect(result.konkName).toBe("air");
+    expect(result.patched.filter((p) => p.productId === "air-spike")).toEqual([
+      { productId: "air-spike", date: "2026-09-14", from: 9937, to: 59 },
+      { productId: "air-spike", date: "2026-09-15", from: 9937, to: 59 },
     ]);
-    expect(result.patched.filter((p) => p.productId === "balun-calm")).toEqual([]);
-    expect(await getDayPoint("balun", "balun-spike", D1)).toEqual({ stock: 59, price: 10 });
+    expect(result.patched.filter((p) => p.productId === "air-calm")).toEqual([]);
+    expect(await getDayPoint("air", "air-spike", D1)).toEqual({ stock: 59, price: 10 });
   });
 
   it("works for svbum with million band", async () => {
@@ -122,7 +122,7 @@ describe("correctManualBandSpikesForRangeUtil", () => {
   });
 
   it("applies with one rematerialize for multiple patched products and reports progress", async () => {
-    await seedKonk("balun", [
+    await seedKonk("air", [
       { date: D0, data: { a: { stock: 5, price: 10 }, b: { stock: 5, price: 10 } } },
       { date: D1, data: { a: { stock: 9937, price: 10 }, b: { stock: 9940, price: 10 } } },
       { date: D2, data: { a: { stock: 59, price: 10 }, b: { stock: 40, price: 10 } } },
@@ -130,7 +130,7 @@ describe("correctManualBandSpikesForRangeUtil", () => {
 
     const progress: Array<[number, number, string | undefined]> = [];
     const result = await correctManualBandSpikesForRangeUtil({
-      konkName: "balun",
+      konkName: "air",
       stockMin: 9000,
       stockMax: 11000,
       dateFrom: D1,
@@ -143,13 +143,13 @@ describe("correctManualBandSpikesForRangeUtil", () => {
     });
 
     expect(result.patched).toHaveLength(2);
-    expect(await getDayPoint("balun", "a", D1)).toEqual({ stock: 59, price: 10 });
-    expect(await getDayPoint("balun", "b", D1)).toEqual({ stock: 40, price: 10 });
+    expect(await getDayPoint("air", "a", D1)).toEqual({ stock: 59, price: 10 });
+    expect(await getDayPoint("air", "b", D1)).toEqual({ stock: 40, price: 10 });
 
     expect(materializeSkuSliceSalesDateRange).toHaveBeenCalledTimes(1);
     expect(materializeSkuSliceSalesDateRange).toHaveBeenCalledWith(
       expect.objectContaining({
-        konkName: "balun",
+        konkName: "air",
         fromDate: D1,
         toDate: D2,
         apply: true,
@@ -164,7 +164,7 @@ describe("correctManualBandSpikesForRangeUtil", () => {
   });
 
   it("throws AbortError when signal aborted mid-apply before rematerialize", async () => {
-    await seedKonk("balun", [
+    await seedKonk("air", [
       { date: D0, data: { a: { stock: 5, price: 10 }, b: { stock: 5, price: 10 } } },
       { date: D1, data: { a: { stock: 9937, price: 10 }, b: { stock: 9940, price: 10 } } },
       { date: D2, data: { a: { stock: 8, price: 10 }, b: { stock: 40, price: 10 } } },
@@ -174,7 +174,7 @@ describe("correctManualBandSpikesForRangeUtil", () => {
 
     await expect(
       correctManualBandSpikesForRangeUtil({
-        konkName: "balun",
+        konkName: "air",
         stockMin: 9000,
         stockMax: 11000,
         dateFrom: D1,
@@ -188,6 +188,29 @@ describe("correctManualBandSpikesForRangeUtil", () => {
       }),
     ).rejects.toMatchObject({ name: "AbortError" });
 
+    expect(materializeSkuSliceSalesDateRange).not.toHaveBeenCalled();
+  });
+
+  it("rejects apply for inactive competitor without writing", async () => {
+    await seedKonk("balun", [
+      { date: D0, data: { "balun-1": { stock: 5, price: 10 } } },
+      { date: D1, data: { "balun-1": { stock: 9937, price: 10 } } },
+      { date: D2, data: { "balun-1": { stock: 8, price: 10 } } },
+    ]);
+
+    await expect(
+      correctManualBandSpikesForRangeUtil({
+        konkName: "balun",
+        stockMin: 9000,
+        stockMax: 11000,
+        dateFrom: D1,
+        dateTo: D1,
+        apply: true,
+        productIds: ["balun-1"],
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
+
+    expect(await getDayPoint("balun", "balun-1", D1)).toEqual({ stock: 9937, price: 10 });
     expect(materializeSkuSliceSalesDateRange).not.toHaveBeenCalled();
   });
 });

@@ -66,7 +66,7 @@
 
 ### GET `/api/skus/id/:id/stock`
 
-Получение остатка и цены товара по SKU. По id загружается SKU из коллекции; по полю `konkName` выбирается утилита скрапинга (air, balun, yumi, yumin, sharte, perfect, svbum, dojdevik, partymall), которая запрашивает данные по `url` SKU. Ответ всегда в формате `{ stock, price }`. Это live-опрос сайта конкурента, не данные из срезов. Для idle konk (`air`, `balun`, `dojdevik`) сервер к витрине не ходит: исход `-1/-1` → 404. Дозаполнение срезов — client-ingestion в [sku-slices](sku-slices.md).
+Получение остатка и цены товара по SKU. По id загружается SKU из коллекции; по полю `konkName` выбирается утилита скрапинга (air, yumi, yumin, sharte, perfect, svbum, partymall), которая запрашивает данные по `url` SKU. Ответ всегда в формате `{ stock, price }`. Это live-опрос сайта конкурента, не данные из срезов. Для idle `air` сервер к витрине не ходит: исход `-1/-1` → 404. Inactive `balun` / `dojdevik` — 400. Дозаполнение срезов — client-ingestion в [sku-slices](sku-slices.md).
 
 **Доступ:** checkAuth + checkRoles(ADMIN).
 
@@ -74,7 +74,7 @@
 
 **Ответ 200:** `{ message: string, data: { stock: number, price: number } }`.
 
-**Ошибки:** 400 (невалидный id или неподдерживаемый konkName для получения остатков), 401, 403, 404 (sku не найден или товар не найден / данные недоступны), 429 (Prom.ua rate limited), 500.
+**Ошибки:** 400 (невалидный id или неподдерживаемый / inactive konkName для получения остатков), 401, 403, 404 (sku не найден или товар не найден / данные недоступны), 500.
 
 ---
 
@@ -84,7 +84,7 @@ Excel по каталогу (новинки, invalid) перенесён в [API
 
 ### DELETE `/api/skus/konk/:konkName/invalid`
 
-**410** `API_TASKS_MIGRATED`, kind `skus.delete-konk-invalid`. Запуск: [apitasks](apitasks.md). Params: `{ konkName }` (`all` допустим).
+**410** `API_TASKS_MIGRATED`, kind `skus.delete-konk-invalid`. Запуск: [apitasks](apitasks.md). Params: `{ konkName }` (`all` допустим). Inactive `konkName` — `failed` у задачи. `all` не удаляет SKU inactive konk.
 
 ---
 

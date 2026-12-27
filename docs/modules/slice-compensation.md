@@ -12,7 +12,7 @@
 | ----------------- | ----------------------------------- | ------------------------------ | ---------------------------- |
 | **SkuSliceMonth** | invalid stock/price по правилам SKU | `getSkuStockDataUtil` по `_id` | если ответ не полный `-1/-1` |
 
-Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 12:00 и ручной POST по этим `konkName` дают пустую очередь). Primary sku-cron их не исключает: при idle он пишет `-1/-1`, клиент дозаполняет. Prom HTTP 429 обрывает очередь только если idle выключен и compensation снова ходит на витрину.
+Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 12:00 и ручной POST по этим `konkName` дают пустую очередь). Balun и dojdevik в primary sku-cron тоже не входят. Air в primary cron остаётся: при idle он пишет `-1/-1`, клиент дозаполняет.
 
 ## Связи
 
@@ -26,7 +26,7 @@ SKU: upsert дня в `SkuSliceMonth.days.YYYY-MM-DD` — без перезап�
 
 ## Параллелизм
 
-В cron-tick и ручном запуске обрабатывается только SKU-ветка. Внутри run позиции обрабатываются **последовательно**. Пауза: для Prom company site — adaptive цикл как у первичного среза; для остальных — jitter следующего item (air дольше дефолта). Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 12:00, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
+В cron-tick и ручном запуске обрабатывается только SKU-ветка. Внутри run позиции обрабатываются **последовательно**. Пауза — jitter следующего item (air дольше дефолта). Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 12:00, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
 
 ## Ключевые файлы
 

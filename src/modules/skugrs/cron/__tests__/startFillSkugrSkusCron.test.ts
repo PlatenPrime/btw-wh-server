@@ -33,7 +33,6 @@ import { sendCronAnalyticsReport } from "../../../../cron/analytics-notification
 import { delay } from "../../../../utils/delay.js";
 import { isServerSkugrFillDisabled } from "../../config/isServerSkugrFillDisabled.js";
 import { BrowserOriginBlockedError } from "../../../browser/utils/browserOriginBlockedError.js";
-import { PromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 describe("startFillSkugrSkusCron", () => {
   let cronCallback: (() => Promise<void>) | null = null;
@@ -74,9 +73,9 @@ describe("startFillSkugrSkusCron", () => {
 
   it("continues processing when one group fails", async () => {
     const groups = [
-      { _id: { toString: () => "g1" }, konkName: "balun" },
-      { _id: { toString: () => "g2" }, konkName: "balun" },
-      { _id: { toString: () => "g3" }, konkName: "balun" },
+      { _id: { toString: () => "g1" }, konkName: "perfect" },
+      { _id: { toString: () => "g2" }, konkName: "perfect" },
+      { _id: { toString: () => "g3" }, konkName: "perfect" },
     ];
     const exec = vi.fn().mockResolvedValue(groups);
     const lean = vi.fn().mockReturnValue({ exec });
@@ -112,7 +111,7 @@ describe("startFillSkugrSkusCron", () => {
     const groups = [
       { _id: { toString: () => "g1" }, konkName: "air" },
       { _id: { toString: () => "g2" }, konkName: "air" },
-      { _id: { toString: () => "g3" }, konkName: "balun" },
+      { _id: { toString: () => "g3" }, konkName: "perfect" },
     ];
     const exec = vi.fn().mockResolvedValue(groups);
     const lean = vi.fn().mockReturnValue({ exec });
@@ -153,7 +152,7 @@ describe("startFillSkugrSkusCron", () => {
     const groups = [
       { _id: { toString: () => "g1" }, konkName: "air" },
       { _id: { toString: () => "g2" }, konkName: "AIR" },
-      { _id: { toString: () => "g3" }, konkName: "balun" },
+      { _id: { toString: () => "g3" }, konkName: "perfect" },
     ];
     const exec = vi.fn().mockResolvedValue(groups);
     const lean = vi.fn().mockReturnValue({ exec });
@@ -175,11 +174,8 @@ describe("startFillSkugrSkusCron", () => {
     expect(sendCronAnalyticsReport).toHaveBeenCalledWith("skugr report");
   });
 
-  it("skips balun and dojdevik groups when Prom server fill is disabled", async () => {
-    vi.mocked(isServerSkugrFillDisabled).mockImplementation((konkName: string) => {
-      const normalized = konkName.trim().toLowerCase();
-      return normalized === "balun" || normalized === "dojdevik";
-    });
+  it("skips inactive balun and dojdevik groups even when fill-disabled mock is off", async () => {
+    vi.mocked(isServerSkugrFillDisabled).mockImplementation(() => false);
 
     const groups = [
       { _id: { toString: () => "g1" }, konkName: "balun" },
@@ -205,9 +201,9 @@ describe("startFillSkugrSkusCron", () => {
     expect(fillSkugrSkusFromBrowserUtil).toHaveBeenCalledWith("g3");
   });
 
-  it("skips remaining Prom groups after 429 and still fills others", async () => {
+  it("continues filling remaining groups after a fetch error and skips inactive dojdevik", async () => {
     const groups = [
-      { _id: { toString: () => "g1" }, konkName: "balun" },
+      { _id: { toString: () => "g1" }, konkName: "yumi" },
       { _id: { toString: () => "g2" }, konkName: "dojdevik" },
       { _id: { toString: () => "g3" }, konkName: "perfect" },
     ];
@@ -217,7 +213,7 @@ describe("startFillSkugrSkusCron", () => {
     vi.mocked(Skugr.find).mockReturnValue({ select } as never);
 
     vi.mocked(fillSkugrSkusFromBrowserUtil)
-      .mockRejectedValueOnce(new PromUaRateLimitedError("429"))
+      .mockRejectedValueOnce(new Error("listing down"))
       .mockResolvedValueOnce({
         skugr: {} as never,
         stats: { created: 2 } as never,

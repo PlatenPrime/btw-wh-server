@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sku } from "../../models/Sku.js";
 import { getAirStockData } from "../../../browser/air/utils/getAirStockData.js";
-import { getBalunStockData } from "../../../browser/balun/utils/getBalunStockData.js";
 import { getSvbumStockData } from "../../../browser/svbum/utils/getSvbumStockData.js";
-import { getDojdevikStockData } from "../../../browser/dojdevik/utils/getDojdevikStockData.js";
 import { getPartymallStockData } from "../../../browser/partymall/utils/getPartymallStockData.js";
 
 vi.mock("../../../browser/air/utils/getAirStockData.js", () => ({
   getAirStockData: vi.fn(),
-}));
-vi.mock("../../../browser/balun/utils/getBalunStockData.js", () => ({
-  getBalunStockData: vi.fn(),
 }));
 vi.mock("../../../browser/yumi/utils/getYumiStockData.js", () => ({
   getYumiStockData: vi.fn(),
@@ -27,9 +22,6 @@ vi.mock("../../../browser/perfect/utils/getPerfectStockData.js", () => ({
 vi.mock("../../../browser/svbum/utils/getSvbumStockData.js", () => ({
   getSvbumStockData: vi.fn(),
 }));
-vi.mock("../../../browser/dojdevik/utils/getDojdevikStockData.js", () => ({
-  getDojdevikStockData: vi.fn(),
-}));
 vi.mock("../../../browser/partymall/utils/getPartymallStockData.js", () => ({
   getPartymallStockData: vi.fn(),
 }));
@@ -40,20 +32,16 @@ vi.mock("../maybeSetSkuArtikulIfEmpty.js", () => ({
 import { getSkuStockDataUtil, UNSUPPORTED_KONK_CODE } from "../getSkuStockDataUtil.js";
 import { maybeSetSkuArtikulIfEmpty } from "../maybeSetSkuArtikulIfEmpty.js";
 
-const mockGetBalunStockData = vi.mocked(getBalunStockData);
 const mockGetAirStockData = vi.mocked(getAirStockData);
 const mockGetSvbumStockData = vi.mocked(getSvbumStockData);
-const mockGetDojdevikStockData = vi.mocked(getDojdevikStockData);
 const mockGetPartymallStockData = vi.mocked(getPartymallStockData);
 const mockMaybeSetSkuArtikulIfEmpty = vi.mocked(maybeSetSkuArtikulIfEmpty);
 
 describe("getSkuStockDataUtil", () => {
   beforeEach(async () => {
     await Sku.deleteMany({});
-    mockGetBalunStockData.mockReset();
     mockGetAirStockData.mockReset();
     mockGetSvbumStockData.mockReset();
-    mockGetDojdevikStockData.mockReset();
     mockGetPartymallStockData.mockReset();
     mockMaybeSetSkuArtikulIfEmpty.mockReset();
     mockMaybeSetSkuArtikulIfEmpty.mockResolvedValue(undefined);
@@ -96,9 +84,7 @@ describe("getSkuStockDataUtil", () => {
     expect(mockMaybeSetSkuArtikulIfEmpty).toHaveBeenCalledWith(sku._id.toString(), "SDR-120");
   });
 
-  it("calls konk-specific getter and maps stock and price", async () => {
-    mockGetBalunStockData.mockResolvedValue({ stock: 8, price: 150 });
-
+  it("throws UNSUPPORTED_KONK for inactive balun", async () => {
     const sku = await Sku.create({
       konkName: "balun",
       prodName: "p",
@@ -107,21 +93,20 @@ describe("getSkuStockDataUtil", () => {
       url: "https://balun.com/item",
     });
 
-    const result = await getSkuStockDataUtil(sku._id.toString());
-
-    expect(mockGetBalunStockData).toHaveBeenCalledWith("https://balun.com/item");
-    expect(result).toEqual({ stock: 8, price: 150 });
+    await expect(getSkuStockDataUtil(sku._id.toString())).rejects.toMatchObject({
+      code: UNSUPPORTED_KONK_CODE,
+    });
   });
 
   it("uses -1 when getter omits price", async () => {
-    mockGetBalunStockData.mockResolvedValue({ stock: 2 } as never);
+    mockGetAirStockData.mockResolvedValue({ stock: 2 } as never);
 
     const sku = await Sku.create({
-      konkName: "balun",
+      konkName: "air",
       prodName: "p",
-      productId: "balun-stock-2",
+      productId: "air-stock-2",
       title: "No price",
-      url: "https://balun.com/no-price",
+      url: "https://air.com/no-price",
     });
 
     const result = await getSkuStockDataUtil(sku._id.toString());
@@ -145,9 +130,7 @@ describe("getSkuStockDataUtil", () => {
     expect(result).toEqual({ stock: 300, price: 3.93 });
   });
 
-  it("calls getDojdevikStockData for dojdevik", async () => {
-    mockGetDojdevikStockData.mockResolvedValue({ stock: 3500, price: 1.7 });
-
+  it("throws UNSUPPORTED_KONK for inactive dojdevik", async () => {
     const sku = await Sku.create({
       konkName: "dojdevik",
       prodName: "p",
@@ -156,12 +139,9 @@ describe("getSkuStockDataUtil", () => {
       url: "https://dojdevik.com.ua/ua/p17755382.html",
     });
 
-    const result = await getSkuStockDataUtil(sku._id.toString());
-
-    expect(mockGetDojdevikStockData).toHaveBeenCalledWith(
-      "https://dojdevik.com.ua/ua/p17755382.html",
-    );
-    expect(result).toEqual({ stock: 3500, price: 1.7 });
+    await expect(getSkuStockDataUtil(sku._id.toString())).rejects.toMatchObject({
+      code: UNSUPPORTED_KONK_CODE,
+    });
   });
 
   it("calls getPartymallStockData for partymall", async () => {

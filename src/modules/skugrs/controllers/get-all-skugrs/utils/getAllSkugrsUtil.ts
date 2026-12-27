@@ -12,6 +12,7 @@ type SkugrLean = {
   prodName: string;
   title: string;
   url: string;
+  pageUrl?: string;
   isSliced: boolean;
   skus: Types.ObjectId[];
   createdAt?: Date;

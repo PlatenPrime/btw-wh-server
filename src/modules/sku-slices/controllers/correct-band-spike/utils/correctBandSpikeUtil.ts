@@ -5,6 +5,8 @@ import {
 } from "../../../utils/correctManualBandSpikesForRangeUtil.js";
 import type { RtlBandSpikeSkipReason } from "../../../utils/computeRtlBandSpikePatches.js";
 import type { CorrectBandSpikeInput } from "../schemas/correctBandSpikeSchema.js";
+import { isInactiveCompetitor } from "../../../../slices/config/inactiveCompetitors.js";
+import { INACTIVE_COMPETITOR_CODE } from "../../../../slices/utils/inactiveCompetitorError.js";
 
 export type CorrectBandSpikePatchFinding = {
   date: string;
@@ -31,7 +33,7 @@ export type CorrectBandSpikeOkResult = {
 
 export type CorrectBandSpikeFailResult = {
   ok: false;
-  code: "SKU_NOT_FOUND" | "NO_KONK_NAME" | "NO_PRODUCT_ID";
+  code: "SKU_NOT_FOUND" | "NO_KONK_NAME" | "NO_PRODUCT_ID" | typeof INACTIVE_COMPETITOR_CODE;
   message: string;
 };
 
@@ -62,6 +64,13 @@ export async function correctBandSpikeUtil(
       ok: false,
       code: "NO_KONK_NAME",
       message: "Sku has no konkName",
+    };
+  }
+  if (input.apply === true && isInactiveCompetitor(konkName)) {
+    return {
+      ok: false,
+      code: INACTIVE_COMPETITOR_CODE,
+      message: `Competitor is inactive: ${konkName}`,
     };
   }
 

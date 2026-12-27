@@ -6,11 +6,16 @@ type SkugrDocLike = {
   prodName: string;
   title: string;
   url: string;
+  pageUrl?: string;
   isSliced: boolean;
   skus: (Types.ObjectId | { toString: () => string })[];
   createdAt?: Date;
   updatedAt?: Date;
 };
+
+export function resolveSkugrPageUrl(pageUrl: string | undefined | null): string {
+  return typeof pageUrl === "string" ? pageUrl : "";
+}
 
 export const toSkugrDto = (doc: SkugrDocLike) => ({
   _id: doc._id.toString(),
@@ -18,6 +23,7 @@ export const toSkugrDto = (doc: SkugrDocLike) => ({
   prodName: doc.prodName,
   title: doc.title,
   url: doc.url,
+  pageUrl: resolveSkugrPageUrl(doc.pageUrl),
   isSliced: doc.isSliced,
   skus: doc.skus.map((id) => id.toString()),
   createdAt: doc.createdAt,
@@ -32,6 +38,7 @@ export const toSkugrWithoutSkusDto = (doc: SkugrDocLike): SkugrWithoutSkusDto =>
   prodName: doc.prodName,
   title: doc.title,
   url: doc.url,
+  pageUrl: resolveSkugrPageUrl(doc.pageUrl),
   isSliced: doc.isSliced,
   createdAt: doc.createdAt,
   updatedAt: doc.updatedAt,

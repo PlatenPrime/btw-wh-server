@@ -79,4 +79,22 @@ describe("runSkuSlicesStockBandBatchCorrect", () => {
       expect(result.error).toBe("Sku stock band not found");
     }
   });
+
+  it("fails when util reports inactive competitor", async () => {
+    vi.mocked(batchCorrectStockBandUtil).mockResolvedValue({
+      ok: false,
+      code: "INACTIVE_COMPETITOR",
+      message: "Competitor is inactive: balun",
+    });
+    const result = await runSkuSlicesStockBandBatchCorrect(
+      {
+        bandId: "507f1f77bcf86cd799439011",
+        dateFrom: "2026-10-26",
+        dateTo: "2026-11-08",
+        productIds: ["balun-1"],
+      },
+      {},
+    );
+    expect(result).toEqual({ ok: false, error: "Competitor is inactive: balun" });
+  });
 });

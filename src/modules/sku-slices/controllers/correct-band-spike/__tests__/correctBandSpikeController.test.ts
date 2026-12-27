@@ -57,6 +57,37 @@ describe("correctBandSpikeController", () => {
       res,
     );
     expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Sku not found",
+      errors: [{ code: "SKU_NOT_FOUND" }],
+    });
+  });
+
+  it("returns 400 for inactive competitor apply", async () => {
+    vi.mocked(correctBandSpikeUtil).mockResolvedValue({
+      ok: false,
+      code: "INACTIVE_COMPETITOR",
+      message: "Competitor is inactive: balun",
+    });
+    const res = mockRes();
+    await correctBandSpikeController(
+      {
+        params: { skuId },
+        body: {
+          dateFrom: "2026-09-14",
+          dateTo: "2026-09-16",
+          stockMin: 9000,
+          stockMax: 11000,
+          apply: true,
+        },
+      } as unknown as Request,
+      res,
+    );
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Competitor is inactive: balun",
+      errors: [{ code: "INACTIVE_COMPETITOR" }],
+    });
   });
 
   it("returns preview payload", async () => {

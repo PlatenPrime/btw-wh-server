@@ -6,6 +6,7 @@ import {
   type PreviewSkuPackFlipDay,
   type PreviewSkuPackFlipFail,
 } from "./previewSkuPackFlipUtil.js";
+import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
 
 export type CorrectSkuPackFlipInput = {
   skuId: string;
@@ -50,6 +51,7 @@ export async function correctSkuPackFlipUtil(
     anchorDates: input.anchorDates,
   });
   if (!preview.ok) return preview;
+  throwIfInactiveCompetitor(preview.konkName);
 
   const patches = preview.days
     .map(toPatch)

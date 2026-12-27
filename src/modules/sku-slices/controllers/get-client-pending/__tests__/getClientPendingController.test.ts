@@ -23,27 +23,27 @@ describe("getClientPendingController", () => {
     expect(getClientPendingUtil).not.toHaveBeenCalled();
   });
 
-  it("200 returns pending payload for balun", async () => {
+  it("200 returns pending payload for air", async () => {
     const date = new Date("2026-07-26T00:00:00.000Z");
     vi.mocked(getClientPendingUtil).mockResolvedValue({
       date,
       items: [
         {
           skuId: "s1",
-          productId: "balun-1",
+          productId: "air-1",
           title: "One",
-          url: "https://balun.com.ua/ua/p1-x.html",
+          url: "https://air.com.ua/ua/p1-x.html",
         },
       ],
       rotation: null,
     });
 
-    const req = { params: { konkName: "balun" }, query: {} } as never;
+    const req = { params: { konkName: "air" }, query: {} } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await getClientPendingController(req, res as never);
 
-    expect(getClientPendingUtil).toHaveBeenCalledWith("balun", expect.any(Date), undefined);
+    expect(getClientPendingUtil).toHaveBeenCalledWith("air", expect.any(Date), undefined);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: "Client pending retrieved successfully",
@@ -52,9 +52,9 @@ describe("getClientPendingController", () => {
         items: [
           {
             skuId: "s1",
-            productId: "balun-1",
+            productId: "air-1",
             title: "One",
-            url: "https://balun.com.ua/ua/p1-x.html",
+            url: "https://air.com.ua/ua/p1-x.html",
           },
         ],
         rotation: null,
@@ -63,7 +63,7 @@ describe("getClientPendingController", () => {
   });
 
   it("400 on invalid date query", async () => {
-    const req = { params: { konkName: "balun" }, query: { date: "26-07-2026" } } as never;
+    const req = { params: { konkName: "air" }, query: { date: "26-07-2026" } } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await getClientPendingController(req, res as never);
@@ -78,13 +78,13 @@ describe("getClientPendingController", () => {
       items: [],
       rotation: null,
     });
-    const req = { params: { konkName: "balun" }, query: { date: "2026-07-26" } } as never;
+    const req = { params: { konkName: "air" }, query: { date: "2026-07-26" } } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await getClientPendingController(req, res as never);
 
     expect(getClientPendingUtil).toHaveBeenCalledWith(
-      "balun",
+      "air",
       expect.any(Date),
       new Date("2026-07-26T00:00:00.000Z"),
     );

@@ -7,31 +7,29 @@
 - **прямые API-эндпоинты** для запроса stock/price по URL или артикулу;
 - **библиотеки парсинга**, которые вызывают cron-задачи срезов, модули `skus`, `arts`, `skugrs` и компенсирующие SKU-срезы.
 
-Организация кода — **по конкуренту** (`air/`, `balun/`, `perfect/`, …), плюс производитель Grabo в `browser/grabo/`, общий слой Prom.ua company site в `browser/promua/` и утилиты в `browser/utils/`.
+Организация кода — **по конкуренту** (`air/`, `perfect/`, …), плюс производитель Grabo в `browser/grabo/`, остаточный тип ошибки rate-limit в `browser/promua/` и утилиты в `browser/utils/`.
 
 ## Поддерживаемые конкуренты
 
 | Конкурент       | Путь                                                                     | HTTP-эндпоинт                            |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------------------- |
 | air             | [`src/modules/browser/air/`](../../src/modules/browser/air/)             | `GET /api/browser/air/stock`             |
-| balun           | [`src/modules/browser/balun/`](../../src/modules/browser/balun/)         | `GET /api/browser/balun/stock`           |
 | perfect         | [`src/modules/browser/perfect/`](../../src/modules/browser/perfect/)     | `GET /api/browser/perfect/stock`         |
 | sharte          | [`src/modules/browser/sharte/`](../../src/modules/browser/sharte/)       | `GET /api/browser/sharte/stock`          |
 | sharik (Btrade) | [`src/modules/browser/sharik/`](../../src/modules/browser/sharik/)       | `GET /api/browser/sharik/stock/:artikul` |
 | yumi            | [`src/modules/browser/yumi/`](../../src/modules/browser/yumi/)           | `GET /api/browser/yumi/stock`            |
 | yumin           | [`src/modules/browser/yumin/`](../../src/modules/browser/yumin/)         | `GET /api/browser/yumin/stock`           |
 | svbum           | [`src/modules/browser/svbum/`](../../src/modules/browser/svbum/)         | `GET /api/browser/svbum/stock`           |
-| dojdevik        | [`src/modules/browser/dojdevik/`](../../src/modules/browser/dojdevik/)   | `GET /api/browser/dojdevik/stock`        |
 | partymall       | [`src/modules/browser/partymall/`](../../src/modules/browser/partymall/) | `GET /api/browser/partymall/stock`       |
 
 Каждая папка конкурента содержит `controllers/` и `utils/get*StockData.ts` с логикой разбора HTML/DOM/JSON конкретного сайта.
 
 ## Связи между модулями
 
-- **sku-slices / skus:** опрос SKU (air, balun, yumi, yumin, sharte, perfect, svbum, dojdevik, partymall). При idle Air и Prom company site сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML (+ cart для in-stock Prom). Server compensation для air/balun/dojdevik выключена.
+- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect, svbum, partymall). При idle Air сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML. Balun и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/balun/dojdevik выключена.
 - **analogs / analog-slices:** удалены из продукта (2026-11-07).
 - **btrade-slices / arts / dels / defs:** остатки sharik через bulk `product_rests` (`actualQuantity` для live, `sliceQuantity` для daily btrade-slice).
-- **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` и Prom listing при `PROMUA_IDLE_MODE` с сервера не ходят — client-ingest.
+- **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` с сервера не ходит — client-ingest. Balun/dojdevik listing не вызывается.
 - **grabo-skus:** полный обход каталога производителя Grabo (sitemap → категории → карточки) через `browser/grabo`.
 - **slice-compensation:** повторный опрос через stock-утилиты SKU; air, balun и dojdevik из compensation исключены.
 
@@ -39,7 +37,7 @@
 
 ### Общий HTTP-клиент
 
-[`browserRequest.ts`](../../src/modules/browser/utils/browserRequest.ts) — singleton axios с browser-like заголовками и таймаутом 30 с. Большинство конкурентных парсеров (кроме Air stock, Prom company site Balun/Dojdevik и сложных потоков вроде Perfect) вызывают его напрямую.
+[`browserRequest.ts`](../../src/modules/browser/utils/browserRequest.ts) — singleton axios с browser-like заголовками и таймаутом 30 с. Большинство конкурентных парсеров (кроме Air stock и сложных потоков вроде Perfect) вызывают его напрямую.
 
 ### Air: dual-path (server + client)
 
@@ -55,27 +53,9 @@ Air **group listing** (наполнение SKU) при выключенном i
 
 Результаты stock-scrape пишутся в info-лог (`browser stock result`: konk, link, stock, price, ok) с лимитом ≤20 сообщений в минуту на process; ошибки fetch — отдельно через `logBrowserError`.
 
-### Prom.ua company site: общий cart clamp (`promua/`)
+### Prom.ua company site (неактивные balun / dojdevik)
 
-Платформенный слой [`browser/promua/`](../../src/modules/browser/promua/) — общий для company site на Prom.ua (сейчас balun и dojdevik): GraphQL `/bfg/graphql` (`AddProductToCart` → `CartChangeProductQuantity`), CSRF (`csrf_token_company_site` / meta), productId из URL `/p{digits}`, probe qty `10_000_000_000` (чтобы кламп срабатывал и при миллионных остатках). Origin передаётся параметром в `postPromUaGraphql`.
-
-Общий оркестратор стока — `fetchPromUaCompanySiteStock`: Impit GET HTML → cookies/CSRF → add → change probe → снятие позиции qty `0` → `resolvePromUaUnitPrice` → `normalizeOutcome`. Конкуренты передают hooks: `parseHtmlContext` / `resolveHtmlPrice` / `normalizeOutcome` и свой `origin`.
-
-HTML, GraphQL и listing Balun/Dojdevik идут через Impit-клиент, кэшированный по origin витрины (`createFreshImpitClient`: Chrome TLS, свой cookie jar, прямой egress с Railway / хоста). Одна сессия живёт между карточками и страницами листинга того же origin; balun и dojdevik не делят jar. `SHARIK_HTTP_PROXY_URL` к этим витринам не применяется. Клиент не кладётся в общий кэш Air/`impitGet`. После успешного add позиция снимается тем же `CartChangeProductQuantity` с qty `0`: отдельной cartRemove mutation у company site нет, иначе общая корзина упрётся в лимит позиций. OOS HTML с ценой корзину не трогает. Провал cleanup сбрасывает сессию origin, уже снятый остаток не откатывается. HTTP 429 тоже сбрасывает jar origin. Один process-wide mutex не даёт двум Prom-запросам уйти параллельно. Целевой темп карточек — около 700 SKU/час на konk (коридор 600–800): каждый SKU берёт цикл из джиттера 4500–6000 мс, пауза добирает остаток этого цикла; если scrape уже длиннее выпавшего цикла, extra pause 0. HTTP 429 — типизированная ошибка, не сентинель `-1/-1`; live API отвечает 429. One-shot rescale фасовки Dojdevik по-прежнему читает live HTML через axios.
-
-Число остатка на карточке больше не лежит в HTML-аналитике Facebook. Актуальный источник — GraphQL: origin-сессия с GET карточки (`Set-Cookie`), add, change с probe, затем снятие позиции qty `0`. Prom отвечает union `RequestedQuantityRecalculatedType` и клампит qty до склада (`recalculatedQuantity`, reason `EXCEEDS_AMOUNT_OF_PRODUCT_IN_STOCK`). Если qty приняли как есть (`RequestedQuantitySet`), точное число склада неизвестно — сентинель `-1`. Товар, который нельзя заказать (`ProductNotOrderableError` / удалён), даёт stock `0` при живой цене.
-
-OOS-карточка с `[data-qaid="presence_data"]` «Немає в наявності» / «Нет в наличии» и живой HTML-ценой отдаёт stock `0` без GraphQL. Если presence OOS, а цены в HTML нет, пайплайн всё равно идёт в GraphQL.
-
-**Balun:** цена с HTML `data-analytics` (`clerk.price_original`), иначе `[data-qaid="product_price"]`, иначе unit selling из корзины; stock = `recalculatedQuantity` в единицах продажи сайта. Тонкий `getBalunStockData` → runner + `parseBalunHtmlPrice` / `normalizeBalunOutcome`.
-
-**Dojdevik:** цена упаковки с DOM `[data-qaid="product_price"]`, иначе unit selling; packSize — фасовка продаваемой упаковки: характеристика с «пачці» / «упаковці» / «наборі» в `attribute_name` (значение `attribute_value`, в т.ч. `N шт.`; «коробці» игнорируется), иначе описание «Кількість в упаковці N шт», иначе title («по N штук у пакованні» / «(N шт)»), иначе 1; наружу — цена за штуку (`packagePrice / packSize`, 2 знака) и stock в штуках (`packs × packSize`) через `normalizeDojdevikOutcome`. Обход групп — shared `parsePromUaGroupListingProducts`. Гайд для UI: [frontend: dojdevik](../frontend/dojdevik.md).
-
-CSRF для add: токен из HTML, иначе cookie `csrf_token_company_site` в `x-csrftoken`. Cookies и CSRF живут в origin-сессии; после clamp позиция убирается из корзины.
-
-При `PROMUA_IDLE_MODE` `getBalunStockData` / `getDojdevikStockData` сразу возвращают `-1/-1` без сети, listing crawl бросает `PromUaServerIdleError`. Client-ingest читает тот же HTML: OOS с ценой → stock `0` без cart; иначе нужен cart outcome с клиента. In-stock без cart сервер отвергает, остаток не выдумывает.
-
-Soft-fail Prom (`-1/-1`) пишется в warn с причиной: HTTP карточки, пустой HTML, HTTP GraphQL, typename add/change, нет цены, исключение. Лимит ≤20 сообщений в минуту на process. HTML GET ≥ 400 (кроме 429) сразу даёт `-1/-1`, без GraphQL. HTTP 429 на HTML или GraphQL пробрасывается и обрывает slice / compensation / оставшийся Prom fill. Актуально только когда idle выключен.
+Сервер больше не ходит на витрины Balun и Dojdevik: нет stock-геттеров, нет browser HTTP-маршрутов, нет client-ingest. В `browser/promua/` остался только тип `PromUaRateLimitedError` для старых catch-путей. Общий listing-парсер `parsePromUaGroupListingProducts` живёт в `group-pages` и по-прежнему используется yumi.
 
 ### Perfect: остаток без удержания склада
 
@@ -109,19 +89,19 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 - транспорт `impit` — HTTP-клиент с browser TLS/HTTP fingerprint (`impitGet`), cookie jar между запросами одного клиента, без Chromium; при challenge adm.tools — solver ack (`__ack` JSON / legacy `___ack` FormData) + retry; статусы Cloudflare 520–526 → типизированный `ORIGIN_BLOCKED`;
 - транспорт `playwright` — headless Chromium (`page.goto` → HTML), lazy singleton, лимит параллелизма.
 
-Приоритет выбора транспорта: явный параметр вызова → карта env `BROWSER_TRANSPORT_BY_KONK` по `konkName` → `http`. Формат карты: пары `konk:transport` через запятую (например `air:impit,balun:http`). Невалидные значения игнорируются с предупреждением в лог. Лимит параллельных Playwright-страниц — `BROWSER_PLAYWRIGHT_CONCURRENCY` (по умолчанию 2). Режим headless — `BROWSER_PLAYWRIGHT_HEADLESS` (`true` / `false` / `shell`).
+Приоритет выбора транспорта: явный параметр вызова → карта env `BROWSER_TRANSPORT_BY_KONK` по `konkName` → `http`. Формат карты: пары `konk:transport` через запятую (например `air:impit,yumi:http`). Невалидные значения игнорируются с предупреждением в лог. Лимит параллельных Playwright-страниц — `BROWSER_PLAYWRIGHT_CONCURRENCY` (по умолчанию 2). Режим headless — `BROWSER_PLAYWRIGHT_HEADLESS` (`true` / `false` / `shell`).
 
 На машине/сервере, где реально используется transport `playwright`, нужен установленный Chromium: `npx playwright install chromium`. Обычный boot и тесты без вызова Playwright-пути браузер не поднимают. Пакет `impit` тянет prebuilt native binary под платформу.
 
-Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Balun и Dojdevik stock и listing ходят своим Impit-клиентом напрямую, без `BROWSER_TRANSPORT_BY_KONK` и без `SHARIK_HTTP_PROXY_URL`. Все Prom HTTP этого process сериализуются общим gate: один запрос за раз, пауза ≥300 мс, после HTTP 429 — cooldown. Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`.
+Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`.
 
 ### Сентинельные значения
 
-При недоступности данных парсеры возвращают `stock: -1`, `price: -1`. Это общий контракт срезов (см. модуль [`slices`](slices.md)): `-1` означает «данных нет». Компенсирующий cron пытается перезапросить такие позиции у конкурентов, не исключённых из compensation (Air — нет; хвост через client-ingest). Cloudflare `ORIGIN_BLOCKED` и Prom HTTP 429 при сборе среза не превращаются в массовые `-1` по хвосту — цикл обрывается.
+При недоступности данных парсеры возвращают `stock: -1`, `price: -1`. Это общий контракт срезов (см. модуль [`slices`](slices.md)): `-1` означает «данных нет». Компенсирующий cron пытается перезапросить такие позиции у конкурентов, не исключённых из compensation (Air — нет; хвост через client-ingest). Cloudflare `ORIGIN_BLOCKED` при сборе среза не превращается в массовые `-1` по хвосту — цикл обрывается.
 
 ### Shared utils (каталог)
 
-Перед новым хелпером — проверить этот каталог. Cross-konk / инфраструктура → `browser/utils/` или `browser/promua/`. Один konk → `<konk>/utils/<kebab>/`. Оркестратор (`get*StockData`) не содержит локальных `function`.
+Перед новым хелпером — проверить этот каталог. Cross-konk / инфраструктура → `browser/utils/`. Один konk → `<konk>/utils/<kebab>/`. Оркестратор (`get*StockData`) не содержит локальных `function`.
 
 #### `browser/utils/`
 
@@ -149,24 +129,9 @@ Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/
 
 #### `browser/promua/`
 
-| Утилита                        | Путь                                      | Когда брать                          |
-| ------------------------------ | ----------------------------------------- | ------------------------------------ |
-| `extractPromUaProductId`       | `promua/extract-promua-product-id/`       | productId из `/p{digits}`            |
-| `extractPromUaCsrfToken`       | `promua/extract-promua-csrf-token/`       | CSRF из HTML/cookie                  |
-| `extractPromUaProductArtikul`  | `promua/extract-promua-product-artikul/`  | код с `[data-qaid="product_code"]`   |
-| `createPromUaImpitClient`      | `promua/http/`                            | Impit GET/POST, сессия по origin     |
-| `wrapPromUaHttpClient`         | `promua/wrap-promua-http-client/`         | serial gate + 429                    |
-| `promUaRequestGate`            | `promua/promua-request-gate/`             | mutex, gap 300 мс, cooldown          |
-| `PromUaRateLimitedError`       | `promua/promua-rate-limited-error/`       | HTTP 429                             |
-| `pacePromUaSku`                | `promua/promua-sku-pace/`                 | цикл ~700 SKU/час, джиттер 4.5–6 с   |
-| `fetchPromUaListingHtml`       | `promua/fetch-promua-listing-html/`       | listing HTML через тот же Impit/gate |
-| GraphQL queries / post / parse | `promua/cart/`                            | Add/Change/remove cart GraphQL       |
-| `parsePromUaHtmlProductPrice`  | `promua/parse-promua-html-product-price/` | цена с `[data-qaid="product_price"]` |
-| `isPromUaHtmlOutOfStock`       | `promua/is-promua-html-out-of-stock/`     | presence «Немає в наявності»         |
-| `readPromUaGraphqlTypename`    | `promua/read-promua-graphql-typename/`    | `__typename` add/change              |
-| `logPromUaStockFailure`        | `promua/log-promua-stock-failure/`        | rate-limited причина `-1/-1`         |
-| `resolvePromUaUnitPrice`       | `promua/resolve-promua-unit-price/`       | HTML-цена vs GraphQL unit selling    |
-| `fetchPromUaCompanySiteStock`  | `promua/fetch-promua-company-site-stock/` | Общий stock pipeline company site    |
+| Утилита                  | Путь                                | Когда брать |
+| ------------------------ | ----------------------------------- | ----------- |
+| `PromUaRateLimitedError` | `promua/promua-rate-limited-error/` | HTTP 429    |
 
 #### Group pages
 
@@ -180,7 +145,7 @@ Per-competitor обёртки: `get*GroupPagesProducts` + Zod-схема (`group
 
 ### Group products (диспетчер)
 
-[`group-products/fetchGroupProductsByKonkName`](../../src/modules/browser/group-products/fetchGroupProductsByKonkName.ts) маршрутизирует запрос к нужному конкуренту. Поддерживаются: yumi, yumin, air, sharte, balun, perfect, svbum, dojdevik, partymall. Sharik не поддерживается для group-products.
+[`group-products/fetchGroupProductsByKonkName`](../../src/modules/browser/group-products/fetchGroupProductsByKonkName.ts) маршрутизирует запрос к нужному конкуренту. Поддерживаются: yumi, yumin, air, sharte, perfect, svbum, partymall. Sharik, balun и dojdevik не поддерживаются для group-products.
 
 Возвращает `GroupBrowserProduct[]`: `{ title, url, imageUrl, productId }` и опциональный `artikul`, если листинг его отдал — для создания SKU в `skugrs`. У Yumin артикул берётся из поля `sku` ответа листинга; пустой `sku` в карточку не попадает.
 

@@ -1,11 +1,9 @@
 import { getAirGroupPagesProducts } from "../air/group-pages/utils/getAirGroupPagesProducts.js";
-import { getBalunGroupPagesProducts } from "../balun/group-pages/utils/getBalunGroupPagesProducts.js";
 import { getPerfectGroupPagesProducts } from "../perfect/group-pages/utils/getPerfectGroupPagesProducts.js";
 import { getSharteGroupPagesProducts } from "../sharte/group-pages/utils/getSharteGroupPagesProducts.js";
 import { getSvbumGroupPagesProducts } from "../svbum/group-pages/utils/getSvbumGroupPagesProducts.js";
 import { getYumiGroupPagesProducts } from "../yumi/group-pages/utils/getYumiGroupPagesProducts.js";
 import { getYuminGroupPagesProducts } from "../yumin/group-pages/utils/getYuminGroupPagesProducts.js";
-import { getDojdevikGroupPagesProducts } from "../dojdevik/group-pages/utils/getDojdevikGroupPagesProducts.js";
 import { getPartymallGroupPagesProducts } from "../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js";
 import type { FetchGroupProductsInput, GroupBrowserProduct } from "./types.js";
 
@@ -60,14 +58,10 @@ export async function fetchGroupProductsByKonkName(
       return fetchGroupPagesProductsVia(input, getAirGroupPagesProducts);
     case "sharte":
       return fetchGroupPagesProductsVia(input, getSharteGroupPagesProducts);
-    case "balun":
-      return fetchGroupPagesProductsVia(input, getBalunGroupPagesProducts);
     case "perfect":
       return fetchGroupPagesProductsVia(input, getPerfectGroupPagesProducts);
     case "svbum":
       return fetchGroupPagesProductsVia(input, getSvbumGroupPagesProducts);
-    case "dojdevik":
-      return fetchGroupPagesProductsVia(input, getDojdevikGroupPagesProducts);
     case "partymall":
       return fetchGroupPagesProductsVia(input, getPartymallGroupPagesProducts);
     default:

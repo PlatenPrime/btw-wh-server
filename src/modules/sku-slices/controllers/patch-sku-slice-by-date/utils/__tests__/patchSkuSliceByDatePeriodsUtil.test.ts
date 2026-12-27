@@ -153,4 +153,34 @@ describe("patchSkuSliceByDatePeriodsUtil", () => {
       ),
     ).rejects.toBeInstanceOf(ApiTaskAbortedError);
   });
+
+  it("rejects inactive competitor without writing", async () => {
+    const sku = await Sku.create({
+      konkName: "balun",
+      prodName: "pd",
+      productId: "balun-periods",
+      title: "T",
+      url: "https://balun.example/periods",
+    });
+    await seedSkuSliceMonthDay("balun", new Date("2026-09-20T00:00:00.000Z"), {
+      "balun-periods": { stock: 5, price: 1 },
+    });
+
+    await expect(
+      patchSkuSliceByDatePeriodsUtil({
+        skuId: sku._id.toString(),
+        periods: [
+          {
+            dateFrom: new Date("2026-09-20T00:00:00.000Z"),
+            dateTo: new Date("2026-09-21T00:00:00.000Z"),
+          },
+        ],
+        stock: 1,
+        price: 2,
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
+    expect(
+      await getDayPoint("balun", "balun-periods", new Date("2026-09-20T00:00:00.000Z")),
+    ).toEqual({ stock: 5, price: 1 });
+  });
 });

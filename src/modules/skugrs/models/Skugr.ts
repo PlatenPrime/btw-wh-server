@@ -10,6 +10,7 @@ export interface ISkugr extends Document {
   prodName: string;
   title: string;
   url: string;
+  pageUrl: string;
   isSliced: boolean;
   skus: Types.ObjectId[];
   createdAt: Date;
@@ -22,6 +23,7 @@ const skugrSchema = new Schema<ISkugr>(
     prodName: { type: String, required: true },
     title: { type: String, required: true },
     url: { type: String, required: true },
+    pageUrl: { type: String, required: false, default: "" },
     isSliced: { type: Boolean, required: true, default: true },
     skus: [
       {

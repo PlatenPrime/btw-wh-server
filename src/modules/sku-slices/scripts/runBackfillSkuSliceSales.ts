@@ -8,6 +8,7 @@ import { SkuSliceMonth } from "../models/SkuSliceMonth.js";
 import { toSliceMonthDate } from "../utils/skuSliceMonthKeys.js";
 import { materializeSkuSliceSalesDateRange } from "../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 import { parseBackfillSkuSliceSalesCliArgs } from "./parseBackfillSkuSliceSalesCliArgs.js";
+import { isInactiveCompetitor } from "../../slices/config/inactiveCompetitors.js";
 
 /** Логировать день каждые N шагов (+ всегда первый и последний). */
 const DAY_LOG_EVERY = 7;
@@ -38,7 +39,7 @@ export async function executeBackfillSkuSliceSalesCli(argv: string[]): Promise<{
     ...konkFilter,
     month: { $gte: monthFrom, $lte: monthTo },
   });
-  const sorted = konkNames.sort();
+  const sorted = konkNames.filter((name) => !isInactiveCompetitor(name)).sort();
   console.log(`[backfill-sku-rollup] konks=${sorted.length}`);
 
   const results: Array<{

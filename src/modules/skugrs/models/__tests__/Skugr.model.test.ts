@@ -24,6 +24,20 @@ describe("Skugr Model", () => {
 
     expect(saved.skus).toHaveLength(0);
     expect(saved.isSliced).toBe(true);
+    expect(saved.pageUrl).toBe("");
+  });
+
+  it("saves pageUrl", async () => {
+    const saved = await Skugr.create({
+      konkName: "k1",
+      prodName: "p1",
+      title: "Group page",
+      url: "https://k1.com/group-page",
+      pageUrl: "https://k1.com/page",
+      skus: [],
+    });
+
+    expect(saved.pageUrl).toBe("https://k1.com/page");
   });
 
   it("saves with sku references", async () => {

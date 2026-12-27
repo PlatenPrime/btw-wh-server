@@ -7,9 +7,6 @@ import {
 vi.mock("../../air/group-pages/utils/getAirGroupPagesProducts.js", () => ({
   getAirGroupPagesProducts: vi.fn(),
 }));
-vi.mock("../../balun/group-pages/utils/getBalunGroupPagesProducts.js", () => ({
-  getBalunGroupPagesProducts: vi.fn(),
-}));
 vi.mock("../../perfect/group-pages/utils/getPerfectGroupPagesProducts.js", () => ({
   getPerfectGroupPagesProducts: vi.fn(),
 }));
@@ -25,9 +22,6 @@ vi.mock("../../yumin/group-pages/utils/getYuminGroupPagesProducts.js", () => ({
 vi.mock("../../svbum/group-pages/utils/getSvbumGroupPagesProducts.js", () => ({
   getSvbumGroupPagesProducts: vi.fn(),
 }));
-vi.mock("../../dojdevik/group-pages/utils/getDojdevikGroupPagesProducts.js", () => ({
-  getDojdevikGroupPagesProducts: vi.fn(),
-}));
 vi.mock("../../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js", () => ({
   getPartymallGroupPagesProducts: vi.fn(),
 }));
@@ -36,7 +30,6 @@ import { getYumiGroupPagesProducts } from "../../yumi/group-pages/utils/getYumiG
 import { getYuminGroupPagesProducts } from "../../yumin/group-pages/utils/getYuminGroupPagesProducts.js";
 import { getAirGroupPagesProducts } from "../../air/group-pages/utils/getAirGroupPagesProducts.js";
 import { getSvbumGroupPagesProducts } from "../../svbum/group-pages/utils/getSvbumGroupPagesProducts.js";
-import { getDojdevikGroupPagesProducts } from "../../dojdevik/group-pages/utils/getDojdevikGroupPagesProducts.js";
 import { getPartymallGroupPagesProducts } from "../../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js";
 
 const sampleRow = {
@@ -94,19 +87,13 @@ describe("fetchGroupProductsByKonkName", () => {
     expect(result).toEqual([sampleRow]);
   });
 
-  it("dispatches to dojdevik fetcher", async () => {
-    vi.mocked(getDojdevikGroupPagesProducts).mockResolvedValue([sampleRow]);
-
-    const result = await fetchGroupProductsByKonkName("Dojdevik", {
-      groupUrl: "https://dojdevik.com.ua/ua/g4092193",
-      maxPages: 2,
-    });
-
-    expect(getDojdevikGroupPagesProducts).toHaveBeenCalledWith({
-      groupUrl: "https://dojdevik.com.ua/ua/g4092193",
-      maxPages: 2,
-    });
-    expect(result).toEqual([sampleRow]);
+  it("throws UnsupportedKonkForGroupProductsError for inactive dojdevik", async () => {
+    await expect(
+      fetchGroupProductsByKonkName("Dojdevik", {
+        groupUrl: "https://dojdevik.com.ua/ua/g4092193",
+        maxPages: 2,
+      }),
+    ).rejects.toThrow(UnsupportedKonkForGroupProductsError);
   });
 
   it("dispatches to partymall fetcher", async () => {

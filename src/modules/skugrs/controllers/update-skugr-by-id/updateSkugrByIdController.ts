@@ -6,7 +6,7 @@ import { logModuleError } from "../../../../logging/logModuleError.js";
 import { createEventUtil } from "../../../events/utils/createEventUtil.js";
 
 /**
- * @desc    Обновить поля skugr (konkName, prodName, title, url, isSliced)
+ * @desc    Обновить поля skugr (konkName, prodName, title, url, pageUrl, isSliced)
  * @route   PATCH /api/skugrs/id/:id
  */
 export const updateSkugrByIdController = async (req: Request, res: Response): Promise<void> => {
@@ -17,6 +17,7 @@ export const updateSkugrByIdController = async (req: Request, res: Response): Pr
       prodName: req.body.prodName,
       title: req.body.title,
       url: req.body.url,
+      pageUrl: req.body.pageUrl,
       isSliced: req.body.isSliced,
     });
 

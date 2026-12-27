@@ -62,6 +62,12 @@ describe("excelJobKindDefinitions", () => {
     expect(parsed.data).toMatchObject({ sortBy: "revenue" });
   });
 
+  it("parses skugrs-export empty params", () => {
+    const def = getExcelJobKindDefinition("skugrs-export");
+    const parsed = def!.schema.safeParse({});
+    expect(parsed.success).toBe(true);
+  });
+
   it("parses sku-selection-sales params", () => {
     const def = getExcelJobKindDefinition("sku-selection-sales");
     const parsed = def!.schema.safeParse({

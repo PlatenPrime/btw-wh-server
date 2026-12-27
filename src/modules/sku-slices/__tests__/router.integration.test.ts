@@ -212,6 +212,27 @@ describe("Sku-slices router integration", () => {
       expect(data.stock).toBe(4);
       expect(data.price).toBe(6);
     });
+
+    it("200 returns stored history for inactive balun", async () => {
+      const sku = await Sku.create({
+        konkName: "balun",
+        prodName: "p",
+        productId: "balun-hist-1",
+        title: "Hist",
+        url: "https://balun.example/1",
+      });
+      await seedSkuSliceMonthDay("balun", new Date("2026-06-02T00:00:00.000Z"), {
+        "balun-hist-1": { stock: 7, price: 3 },
+      });
+
+      const response = await request(app)
+        .get(`/api/sku-slices/sku/${sku._id.toString()}`)
+        .set(createAuthHeader())
+        .query({ date: "2026-06-02" })
+        .expect(200);
+
+      expect(response.body.data).toMatchObject({ stock: 7, price: 3 });
+    });
   });
 
   describe("PATCH /api/sku-slices/sku/:skuId", () => {
@@ -410,14 +431,14 @@ describe("Sku-slices router integration", () => {
           dateFrom: "2026-04-01",
           dateTo: "2026-04-03",
           apply: true,
-          konkName: "Balun",
+          konkName: "Air",
         })
         .expect(202);
 
       const task = await ApiTask.findById(response.body.data.taskId).lean();
       expect(task?.params).toMatchObject({
         apply: true,
-        konkName: "balun",
+        konkName: "air",
       });
     });
   });
@@ -463,11 +484,11 @@ describe("Sku-slices router integration", () => {
 
     it("POST /sku/:skuId/correct-pack-flip enqueues task and 409 on duplicate", async () => {
       const sku = await Sku.create({
-        konkName: "dojdevik",
+        konkName: "perfect",
         prodName: "candles",
         productId: "doj-dup",
         title: "Candles",
-        url: "https://dojdevik.example/dup",
+        url: "https://perfect.example/dup",
       });
       const skuId = sku._id.toString();
 

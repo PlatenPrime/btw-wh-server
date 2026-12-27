@@ -23,6 +23,7 @@ import {
   emptyExcelJobParamsSchema,
   posesExportStocksParamsSchema,
 } from "../excelJobKindDefinitions.js";
+import { getSkugrsExportExcelUtil } from "../skugrs-export/getSkugrsExportExcelUtil.js";
 import { failExcelJobRun, okExcelJobRun, type ExcelJobKindRunner } from "../excelJobRunTypes.js";
 
 export const runArtStock: ExcelJobKindRunner = async (params, options) => {
@@ -142,6 +143,17 @@ export const runGraboSkus: ExcelJobKindRunner = async (params, options) => {
   }
   notifyExcelBuildProgress(options?.onProgress, 0, 1);
   const built = await getGraboSkuExcelUtil();
+  notifyExcelBuildProgress(options?.onProgress, 1, 1);
+  return okExcelJobRun(built.buffer, built.fileName);
+};
+
+export const runSkugrsExport: ExcelJobKindRunner = async (params, options) => {
+  const parsed = emptyExcelJobParamsSchema.safeParse(params ?? {});
+  if (!parsed.success) {
+    return failExcelJobRun("Validation error");
+  }
+  notifyExcelBuildProgress(options?.onProgress, 0, 1);
+  const built = await getSkugrsExportExcelUtil();
   notifyExcelBuildProgress(options?.onProgress, 1, 1);
   return okExcelJobRun(built.buffer, built.fileName);
 };

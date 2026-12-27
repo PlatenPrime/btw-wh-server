@@ -51,6 +51,41 @@ describe("createSkugrController", () => {
 
     expect(responseStatus.code).toBe(201);
     expect((responseJson.data as { title: string }).title).toBe("Group");
+    expect((responseJson.data as { pageUrl: string }).pageUrl).toBe("");
+  });
+
+  it("201 creates skugr with pageUrl", async () => {
+    const req = {
+      body: {
+        konkName: "k1",
+        prodName: "p1",
+        title: "Group page",
+        url: "https://k1.com/g-page",
+        pageUrl: "https://k1.com/page",
+        skus: [],
+      },
+    } as unknown as Request;
+
+    await createSkugrController(req, res);
+
+    expect(responseStatus.code).toBe(201);
+    expect((responseJson.data as { pageUrl: string }).pageUrl).toBe("https://k1.com/page");
+  });
+
+  it("400 on invalid pageUrl", async () => {
+    const req = {
+      body: {
+        konkName: "k1",
+        prodName: "p1",
+        title: "Group",
+        url: "https://k1.com/g-bad-page",
+        pageUrl: "nope",
+        skus: [],
+      },
+    } as unknown as Request;
+
+    await createSkugrController(req, res);
+    expect(responseStatus.code).toBe(400);
   });
 
   it("400 when sku id invalid reference", async () => {

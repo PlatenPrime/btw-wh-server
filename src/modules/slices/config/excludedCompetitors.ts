@@ -3,11 +3,11 @@ type SliceType = "skuSlices";
 type ExcludedCompetitorsConfig = Record<SliceType, readonly string[]>;
 
 /**
- * Временные исключения конкурентов из задач формирования срезов.
+ * Исключения конкурентов из задач формирования срезов.
  * Для исключения конкурента достаточно добавить его имя в нужный список.
  */
 export const excludedCompetitors: ExcludedCompetitorsConfig = {
-  skuSlices: ["yumi"],
+  skuSlices: ["yumi", "balun", "dojdevik"],
 };
 
 export function normalizeCompetitorName(value: string): string {
@@ -20,10 +20,10 @@ export function getExcludedCompetitorSet(sliceType: SliceType): Set<string> {
 
 /**
  * Доп. исключения только для компенсации (основной cron срезов не смотрит сюда).
- * Air / Balun / Dojdevik: серверный idle, хвост через client-ingest.
+ * Air: серверный idle, хвост через client-ingest.
  */
 export const compensationExcludedCompetitors: ExcludedCompetitorsConfig = {
-  skuSlices: ["air", "balun", "dojdevik"],
+  skuSlices: ["air"],
 };
 
 /** Union cron-исключений и compensation-only списка. */

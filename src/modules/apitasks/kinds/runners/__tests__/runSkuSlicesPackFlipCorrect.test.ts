@@ -10,6 +10,7 @@ vi.mock("../../../../sku-slices/utils/correctSkuPackFlipUtil.js", () => ({
 import { createEventUtil } from "../../../../events/utils/createEventUtil.js";
 import { correctSkuPackFlipUtil } from "../../../../sku-slices/utils/correctSkuPackFlipUtil.js";
 import { ApiTaskAbortedError } from "../../apiTaskRunTypes.js";
+import { InactiveCompetitorError } from "../../../../slices/utils/inactiveCompetitorError.js";
 import { runSkuSlicesPackFlipCorrect } from "../runTier1ApiTaskKinds.js";
 
 const SKU_ID = "507f1f77bcf86cd799439011";
@@ -41,8 +42,8 @@ describe("runSkuSlicesPackFlipCorrect", () => {
     vi.mocked(correctSkuPackFlipUtil).mockResolvedValue({
       ok: true,
       skuId: SKU_ID,
-      konkName: "dojdevik",
-      productId: "doj-1",
+      konkName: "perfect",
+      productId: "pf-1",
       confirmedAnchorDates: ["2026-12-20"],
       patches: [],
       applied: false,
@@ -62,8 +63,8 @@ describe("runSkuSlicesPackFlipCorrect", () => {
     vi.mocked(correctSkuPackFlipUtil).mockResolvedValue({
       ok: true,
       skuId: SKU_ID,
-      konkName: "dojdevik",
-      productId: "doj-1",
+      konkName: "perfect",
+      productId: "pf-1",
       confirmedAnchorDates: ["2026-12-20"],
       patches: [],
       applied: false,
@@ -74,6 +75,15 @@ describe("runSkuSlicesPackFlipCorrect", () => {
     });
     expect(result.ok).toBe(true);
     expect(createEventUtil).not.toHaveBeenCalled();
+  });
+
+  it("fails when util rejects inactive competitor", async () => {
+    vi.mocked(correctSkuPackFlipUtil).mockRejectedValue(new InactiveCompetitorError("dojdevik"));
+    const result = await runSkuSlicesPackFlipCorrect({
+      skuId: SKU_ID,
+      anchorDates: ["2026-12-20"],
+    });
+    expect(result).toEqual({ ok: false, error: "Competitor is inactive: dojdevik" });
   });
 
   it("throws when aborted before util", async () => {

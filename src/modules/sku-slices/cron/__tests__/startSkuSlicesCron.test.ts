@@ -55,7 +55,15 @@ describe("startSkuSlicesCron", () => {
     });
 
     vi.mocked(getExcludedCompetitorSet).mockReturnValue(new Set());
-    vi.mocked(Sku.distinct).mockResolvedValue(["air", " Air ", "balun", "", "yumi"] as never);
+    vi.mocked(Sku.distinct).mockResolvedValue([
+      "air",
+      " Air ",
+      "svbum",
+      "balun",
+      "dojdevik",
+      "",
+      "yumi",
+    ] as never);
     vi.mocked(runSkuSliceForKonkUtil).mockResolvedValue({
       saved: true,
       count: 1,
@@ -88,7 +96,7 @@ describe("startSkuSlicesCron", () => {
   it("filters excluded competitors then runs post-corrections for slice day", async () => {
     vi.useFakeTimers({ now: new Date("2026-04-02T17:00:00.000Z") });
     try {
-      vi.mocked(getExcludedCompetitorSet).mockReturnValue(new Set(["yumi"]));
+      vi.mocked(getExcludedCompetitorSet).mockReturnValue(new Set(["yumi", "balun", "dojdevik"]));
       startSkuSlicesCron();
 
       expect(cronCallback).toBeDefined();
@@ -98,7 +106,7 @@ describe("startSkuSlicesCron", () => {
 
       expect(runSkuSliceForKonkUtil).toHaveBeenCalledTimes(2);
       expect(runSkuSliceForKonkUtil).toHaveBeenNthCalledWith(1, "air", expect.any(Date));
-      expect(runSkuSliceForKonkUtil).toHaveBeenNthCalledWith(2, "balun", expect.any(Date));
+      expect(runSkuSliceForKonkUtil).toHaveBeenNthCalledWith(2, "svbum", expect.any(Date));
       const sliceDate = vi.mocked(runSkuSliceForKonkUtil).mock.calls[0]![1];
       expect(sliceDate.toISOString()).toBe("2026-04-03T00:00:00.000Z");
 
@@ -112,7 +120,7 @@ describe("startSkuSlicesCron", () => {
         dateFrom: new Date("2026-04-03T00:00:00.000Z"),
         dateTo: new Date("2026-04-03T00:00:00.000Z"),
         apply: true,
-        rollupKonkNames: ["air", "balun"],
+        rollupKonkNames: ["air", "svbum"],
         hooks: expect.objectContaining({
           onPackFlipSuccess: expect.any(Function),
           onPackFlipError: expect.any(Function),
@@ -122,9 +130,9 @@ describe("startSkuSlicesCron", () => {
       expect(hooks).not.toHaveProperty("onBalunError");
       expect(hooks).not.toHaveProperty("onSvbumError");
 
-      expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku-excluded:yumi");
+      expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku-excluded:balun,dojdevik,yumi");
       expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku:air");
-      expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku:balun");
+      expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku:svbum");
       expect(sendCronAnalyticsReport).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
@@ -145,22 +153,19 @@ describe("startSkuSlicesCron", () => {
     }
   });
 
-  it("runs balun then dojdevik sequentially while other konks stay parallel", async () => {
-    vi.mocked(Sku.distinct).mockResolvedValue(["balun", "air", "dojdevik"] as never);
-    let balunFinished = false;
-    let dojdevikStartedBeforeBalunFinished = false;
-    let releaseBalun!: () => void;
-    const balunGate = new Promise<void>((resolve) => {
-      releaseBalun = resolve;
+  it("runs remaining konks in parallel and never starts inactive Prom slices", async () => {
+    vi.mocked(getExcludedCompetitorSet).mockReturnValue(new Set(["yumi", "balun", "dojdevik"]));
+    vi.mocked(Sku.distinct).mockResolvedValue(["balun", "air", "svbum", "dojdevik"] as never);
+    const started: string[] = [];
+    let releaseAir!: () => void;
+    const airGate = new Promise<void>((resolve) => {
+      releaseAir = resolve;
     });
 
     vi.mocked(runSkuSliceForKonkUtil).mockImplementation(async (konkName: string) => {
-      if (konkName === "balun") {
-        await balunGate;
-        balunFinished = true;
-      }
-      if (konkName === "dojdevik" && !balunFinished) {
-        dojdevikStartedBeforeBalunFinished = true;
+      started.push(konkName);
+      if (konkName === "air") {
+        await airGate;
       }
       return { saved: true, count: 1, total: 1, invalid: 0, errors: 0 };
     });
@@ -168,15 +173,14 @@ describe("startSkuSlicesCron", () => {
     startSkuSlicesCron();
     const tick = cronCallback?.();
     await vi.waitFor(() => {
-      expect(runSkuSliceForKonkUtil).toHaveBeenCalledWith("air", expect.any(Date));
-      expect(runSkuSliceForKonkUtil).toHaveBeenCalledWith("balun", expect.any(Date));
+      expect(started).toEqual(expect.arrayContaining(["air", "svbum"]));
     });
-    expect(runSkuSliceForKonkUtil).not.toHaveBeenCalledWith("dojdevik", expect.any(Date));
-    releaseBalun();
+    expect(started).not.toContain("balun");
+    expect(started).not.toContain("dojdevik");
+    releaseAir();
     await tick;
 
-    expect(dojdevikStartedBeforeBalunFinished).toBe(false);
-    expect(runSkuSliceForKonkUtil).toHaveBeenCalledWith("dojdevik", expect.any(Date));
+    expect(runSkuSliceForKonkUtil).toHaveBeenCalledTimes(2);
   });
 
   it("forwards pack-flip errors to analytics via hooks", async () => {

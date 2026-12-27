@@ -5,6 +5,7 @@ import type { PatchSkuSliceByDateInput } from "../schemas/patchSkuSliceByDateSch
 import { afterSkuSliceStockMutation } from "../../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 import { getDayPoint, upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
 import { throwIfAborted } from "../../../../apitasks/kinds/apiTaskRunTypes.js";
+import { throwIfInactiveCompetitor } from "../../../../slices/utils/inactiveCompetitorError.js";
 
 export type PatchSkuSliceByDateResult = {
   productId: string;
@@ -40,6 +41,7 @@ export async function patchSkuSliceByDateUtil(
 
   const sku = await Sku.findById(input.skuId).select("konkName productId").lean();
   if (!sku) return null;
+  throwIfInactiveCompetitor(sku.konkName);
 
   const productId = sku.productId?.trim();
   if (!productId) return null;

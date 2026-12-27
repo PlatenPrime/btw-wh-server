@@ -32,13 +32,12 @@
 
 | Метод | Путь                     | Аутентификация | Доступ   |
 | ----- | ------------------------ | -------------- | -------- |
-| GET   | `/balun/stock`           | Нет            | Публично |
+| GET   | `/air/stock`             | Нет            | Публично |
 | GET   | `/perfect/stock`         | Нет            | Публично |
 | GET   | `/yumi/stock`            | Нет            | Публично |
 | GET   | `/yumin/stock`           | Нет            | Публично |
 | GET   | `/sharte/stock`          | Нет            | Публично |
 | GET   | `/svbum/stock`           | Нет            | Публично |
-| GET   | `/dojdevik/stock`        | Нет            | Публично |
 | GET   | `/partymall/stock`       | Нет            | Публично |
 | GET   | `/sharik/stock/:artikul` | Нет            | Публично |
 

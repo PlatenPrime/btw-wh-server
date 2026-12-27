@@ -17,14 +17,8 @@ vi.mock("../../../../logging/logModuleError.js", () => ({
   logModuleWarn: vi.fn(),
   logModuleError: vi.fn(),
 }));
-vi.mock("../../../browser/promua/promuaIdleMode.js", () => ({
-  PROMUA_IDLE_MODE: false,
-  isPromUaIdleSliceKonk: vi.fn(() => false),
-}));
-
 import { delay } from "../../../../utils/delay.js";
 import { jitterMs } from "../../../../utils/jitterMs.js";
-import { isPromUaIdleSliceKonk } from "../../../browser/promua/promuaIdleMode.js";
 import {
   buildCompensatingDataKeyQueue,
   runCompensatingSliceRefetchLoop,
@@ -172,7 +166,7 @@ describe("runCompensatingSliceRefetchLoop", () => {
     expect(vi.mocked(delay).mock.calls[0]![0]).toBe(100);
   });
 
-  it("paces after a Prom item instead of next-item air jitter", async () => {
+  it("uses next-item air jitter even after a former Prom konk", async () => {
     const processItem = vi.fn().mockResolvedValue({ refetched: 0, updated: 0 });
     const queue = [
       { konkName: "balun", dataKey: "1" },
@@ -182,21 +176,7 @@ describe("runCompensatingSliceRefetchLoop", () => {
     await runCompensatingSliceRefetchLoop(queue, processItem);
 
     expect(delay).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(delay).mock.calls[0]![0] as number).toBeGreaterThanOrEqual(3600);
-  });
-
-  it("does not delay after a Prom item while idle", async () => {
-    vi.mocked(isPromUaIdleSliceKonk).mockReturnValueOnce(true);
-    const processItem = vi.fn().mockResolvedValue({ refetched: 0, updated: 0 });
-    const queue = [
-      { konkName: "balun", dataKey: "1" },
-      { konkName: "air", dataKey: "2" },
-    ];
-
-    await runCompensatingSliceRefetchLoop(queue, processItem);
-
-    expect(delay).not.toHaveBeenCalled();
-    expect(jitterMs).not.toHaveBeenCalled();
+    expect(jitterMs).toHaveBeenCalledWith(2000, 5000);
   });
 
   it("resolves jitter by next item konkName when current item is not Prom", async () => {

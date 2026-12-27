@@ -129,14 +129,12 @@ flowchart TB
 | Конкурент      | Путь                                                                         |
 | -------------- | ---------------------------------------------------------------------------- |
 | air            | [`src/modules/browser/air/`](src/modules/browser/air/)                       |
-| balun          | [`src/modules/browser/balun/`](src/modules/browser/balun/)                   |
 | perfect        | [`src/modules/browser/perfect/`](src/modules/browser/perfect/)               |
 | sharik         | [`src/modules/browser/sharik/`](src/modules/browser/sharik/)                 |
 | sharte         | [`src/modules/browser/sharte/`](src/modules/browser/sharte/)                 |
 | yumi           | [`src/modules/browser/yumi/`](src/modules/browser/yumi/)                     |
 | yumin          | [`src/modules/browser/yumin/`](src/modules/browser/yumin/)                   |
 | svbum          | [`src/modules/browser/svbum/`](src/modules/browser/svbum/)                   |
-| dojdevik       | [`src/modules/browser/dojdevik/`](src/modules/browser/dojdevik/)             |
 | partymall      | [`src/modules/browser/partymall/`](src/modules/browser/partymall/)           |
 | общие утилиты  | [`src/modules/browser/utils/`](src/modules/browser/utils/)                   |
 | group-pages    | [`src/modules/browser/group-pages/`](src/modules/browser/group-pages/)       |

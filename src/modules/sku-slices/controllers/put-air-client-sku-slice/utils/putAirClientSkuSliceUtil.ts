@@ -1,6 +1,4 @@
 import { readAirProductFromHtml } from "../../../../browser/air/utils/air-product-page-from-html/readAirProductFromHtml.js";
-import { readPromUaClientSliceFromHtml } from "../../../../browser/promua/read-promua-client-slice-from-html/readPromUaClientSliceFromHtml.js";
-import type { PromUaClientCartOutcome } from "../../../../browser/promua/resolve-promua-client-slice-stock/resolvePromUaClientSliceStock.js";
 import { isInvalidSliceStockResult } from "../../../../slices/utils/isInvalidSliceStockResult.js";
 import { resolveClientSliceIngestDate } from "../../../../../utils/sliceDate.js";
 import { Sku } from "../../../../skus/models/Sku.js";
@@ -15,7 +13,6 @@ import { getDayPoint, upsertDayPoint } from "../../../utils/skuSliceMonthStore.j
 import { ensureSkuSliceDayMeta } from "../../../utils/skuSliceDayMetaStore.js";
 import { isClientSliceIngestKonk } from "../../../../slices/config/clientIngestKonks.js";
 import { isClientSlicePageNotFound } from "../../../utils/isClientSlicePageNotFound.js";
-import { isPromUaCompanySiteKonk } from "../../../../slices/config/promUaCompanySiteKonks.js";
 import { normalizeCompetitorName } from "../../../../slices/config/excludedCompetitors.js";
 
 export type PutAirClientSkuSliceStatus = "saved" | "skipped";
@@ -25,7 +22,7 @@ export type PutClientSkuSliceInput = {
   konkName: string;
   sourceUrl: string;
   html: string;
-  cart?: PromUaClientCartOutcome;
+  cart?: { quantity: number; graphqlPrice: number | null };
   date?: Date;
   httpStatus?: number;
 };
@@ -58,7 +55,7 @@ export type PutAirClientSkuSliceResult =
 function parseClientSliceHtml(
   konkName: string,
   html: string,
-  cart: PromUaClientCartOutcome | undefined,
+  _cart: { quantity: number; graphqlPrice: number | null } | undefined,
 ):
   | { ok: true; stock: number; price: number; artikul?: string }
   | { ok: false; code: "PARSE_FAILED" | "CART_REQUIRED"; message: string } {
@@ -76,15 +73,11 @@ function parseClientSliceHtml(
       : { ok: true, stock: parsed.stock, price: parsed.price };
   }
 
-  if (!isPromUaCompanySiteKonk(konkName)) {
-    return {
-      ok: false,
-      code: "PARSE_FAILED",
-      message: "HTML did not contain valid stock/price",
-    };
-  }
-
-  return readPromUaClientSliceFromHtml({ konkName, html, cart });
+  return {
+    ok: false,
+    code: "PARSE_FAILED",
+    message: "HTML did not contain valid stock/price",
+  };
 }
 
 /**

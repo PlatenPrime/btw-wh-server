@@ -7,7 +7,6 @@ import { Skugr } from "../../../../skugrs/models/Skugr.js";
 import { isInvalidSliceStockResult } from "../../../../slices/utils/isInvalidSliceStockResult.js";
 import { isOriginBlockedError } from "../../../../browser/utils/browserOriginBlockedError.js";
 import { isPromUaRateLimitedError } from "../../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
-import { isPromUaIdleSliceKonk } from "../../../../browser/promua/promuaIdleMode.js";
 import { createLogger } from "../../../../../logging/createLogger.js";
 import { delay } from "../../../../../utils/delay.js";
 import { toSliceDate } from "../../../../../utils/sliceDate.js";
@@ -15,8 +14,8 @@ import { delayAfterSkuFetch } from "../../../../slices/utils/delayAfterSkuFetch.
 import type { RunSkugrSlicesTodayInput } from "../schemas/runSkugrSlicesTodaySchema.js";
 import { afterSkuSliceStockMutation } from "../../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
 import { ensureSkuSliceDayMeta } from "../../../utils/skuSliceDayMetaStore.js";
-import { isSkuSliceDataKeyFilled } from "../../../utils/isSkuSliceDataKeyFilled.js";
-import { loadDayPointsForProductIds, upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
+import { upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
+import { throwIfInactiveCompetitor } from "../../../../slices/utils/inactiveCompetitorError.js";
 
 export type RunSkuSliceForSkugrTodayResult = {
   skugrId: string;
@@ -75,8 +74,7 @@ async function fetchSkuStockWithRetry(konkName: string, productKey: string, skuI
 
 /**
  * Ручной scrape всех SKU товарной группы за сегодня с полной перезаписью точек.
- * Rotation не применяется. При idle Prom skip filled: валидную client-точку не затираем.
- * Документ дня создаётся при необходимости.
+ * Rotation не применяется. Документ дня создаётся при необходимости.
  */
 export async function runSkuSliceForSkugrTodayUtil(
   input: RunSkugrSlicesTodayInput,
@@ -87,6 +85,7 @@ export async function runSkuSliceForSkugrTodayUtil(
   if (!skugr) return null;
 
   const konkName = skugr.konkName;
+  throwIfInactiveCompetitor(konkName);
   const sliceDate = toSliceDate(new Date());
   const skuIds = [...new Set(skugr.skus.map((id) => id.toString()))];
 
@@ -111,25 +110,11 @@ export async function runSkuSliceForSkugrTodayUtil(
   const progressTotal = Math.max(withPid.length, 1);
   options?.onProgress?.(0, progressTotal, "Starting skugr slice scrape");
 
-  const idleProm = isPromUaIdleSliceKonk(konkName);
-  const existingPoints = idleProm
-    ? await loadDayPointsForProductIds(
-        konkName,
-        withPid.map((sku) => sku.productId!.trim()),
-        sliceDate,
-      )
-    : {};
-
   for (let i = 0; i < withPid.length; i++) {
     throwIfAborted(options?.signal);
     const sku = withPid[i]!;
     const productKey = sku.productId!.trim();
     const skuId = sku._id.toString();
-
-    if (idleProm && isSkuSliceDataKeyFilled(existingPoints[productKey])) {
-      options?.onProgress?.(i + 1, progressTotal, `SKU ${i + 1}/${withPid.length}`);
-      continue;
-    }
 
     const startedAt = Date.now();
     try {
@@ -188,7 +173,7 @@ export async function runSkuSliceForSkugrTodayUtil(
 
     options?.onProgress?.(i + 1, progressTotal, `SKU ${i + 1}/${withPid.length}`);
 
-    if (!idleProm && i < withPid.length - 1) {
+    if (i < withPid.length - 1) {
       throwIfAborted(options?.signal);
       await delayAfterSkuFetch(konkName, startedAt);
     }

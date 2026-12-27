@@ -13,6 +13,7 @@ import {
 import { addUtcDays, toUtcYmd } from "./reviewPackFlipsUtil.js";
 import { loadDayMapsForKonkDates, upsertDayStockOnly } from "./skuSliceMonthStore.js";
 import type { ISkuSliceDataItem } from "../models/skuSliceTypes.js";
+import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
 
 const log = createLogger({ module: "sku-slices", job: "manual-band-spike" });
 
@@ -101,6 +102,9 @@ export async function correctManualBandSpikesForRangeUtil(
   input: CorrectManualBandSpikesForRangeInput,
 ): Promise<CorrectManualBandSpikesForRangeResult> {
   const konkName = input.konkName.trim().toLowerCase();
+  if (input.apply === true) {
+    throwIfInactiveCompetitor(konkName);
+  }
   const stockMin = input.stockMin;
   const stockMax = input.stockMax;
   const normalMax = input.normalMax;

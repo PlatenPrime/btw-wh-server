@@ -22,24 +22,34 @@ describe("getClientSkugrPendingController", () => {
     expect(getClientSkugrPendingUtil).not.toHaveBeenCalled();
   });
 
-  it("200 returns pending groups for dojdevik", async () => {
-    vi.mocked(getClientSkugrPendingUtil).mockResolvedValue({
-      items: [
-        {
-          skugrId: "g1",
-          title: "Group",
-          url: "https://dojdevik.com.ua/ua/g1",
-          prodName: "acme",
-        },
-      ],
-    });
-
+  it("400 for inactive dojdevik", async () => {
     const req = { params: { konkName: "dojdevik" } } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await getClientSkugrPendingController(req, res as never);
 
-    expect(getClientSkugrPendingUtil).toHaveBeenCalledWith("dojdevik");
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(getClientSkugrPendingUtil).not.toHaveBeenCalled();
+  });
+
+  it("200 returns pending groups for air", async () => {
+    vi.mocked(getClientSkugrPendingUtil).mockResolvedValue({
+      items: [
+        {
+          skugrId: "g1",
+          title: "Group",
+          url: "https://airballoons.com.ua/g1",
+          prodName: "acme",
+        },
+      ],
+    });
+
+    const req = { params: { konkName: "air" } } as never;
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await getClientSkugrPendingController(req, res as never);
+
+    expect(getClientSkugrPendingUtil).toHaveBeenCalledWith("air");
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: "Client skugr pending retrieved successfully",
@@ -48,7 +58,7 @@ describe("getClientSkugrPendingController", () => {
           {
             skugrId: "g1",
             title: "Group",
-            url: "https://dojdevik.com.ua/ua/g1",
+            url: "https://airballoons.com.ua/g1",
             prodName: "acme",
           },
         ],

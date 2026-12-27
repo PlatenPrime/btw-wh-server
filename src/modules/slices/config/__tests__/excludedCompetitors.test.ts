@@ -18,10 +18,10 @@ describe("getExcludedCompetitorSet", () => {
   it("returns normalized names for skuSlices without air", () => {
     const set = getExcludedCompetitorSet("skuSlices");
 
-    expect(set).toEqual(new Set(["yumi"]));
+    expect(set).toEqual(new Set(["yumi", "balun", "dojdevik"]));
     expect(set.has("air")).toBe(false);
-    expect(set.has("balun")).toBe(false);
-    expect(set.has("dojdevik")).toBe(false);
+    expect(set.has("balun")).toBe(true);
+    expect(set.has("dojdevik")).toBe(true);
   });
 
   it("reflects excludedCompetitors config", () => {
@@ -33,9 +33,9 @@ describe("getExcludedCompetitorSet", () => {
 });
 
 describe("getCompensationExcludedCompetitorSet", () => {
-  it("skuSlices unions yumi (cron) and idle client-ingest konks", () => {
+  it("skuSlices unions cron exclusions and idle air", () => {
     expect(getCompensationExcludedCompetitorSet("skuSlices")).toEqual(
-      new Set(["yumi", "air", "balun", "dojdevik"]),
+      new Set(["yumi", "balun", "dojdevik", "air"]),
     );
     expect(getExcludedCompetitorSet("skuSlices").has("air")).toBe(false);
   });

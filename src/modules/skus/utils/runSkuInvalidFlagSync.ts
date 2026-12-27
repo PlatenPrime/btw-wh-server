@@ -5,6 +5,7 @@ import { enumerateReportingDates } from "../../sku-reporting/utils/skugrReportin
 import { loadDayMapsForKonkDates } from "../../sku-slices/utils/skuSliceMonthStore.js";
 import { Types } from "mongoose";
 import { Sku } from "../models/Sku.js";
+import { isInactiveCompetitor } from "../../slices/config/inactiveCompetitors.js";
 
 export type RunSkuInvalidFlagSyncResult = {
   /** Сколько SKU обработано (updateOne в bulkWrite). */
@@ -26,7 +27,9 @@ export async function runSkuInvalidFlagSync(
   const dates = enumerateReportingDates(windowStart, windowEnd);
 
   const konks = await Sku.distinct("konkName");
-  const konkList = konks.filter((k): k is string => typeof k === "string" && k.length > 0);
+  const konkList = konks.filter(
+    (k): k is string => typeof k === "string" && k.length > 0 && !isInactiveCompetitor(k),
+  );
 
   let updated = 0;
 

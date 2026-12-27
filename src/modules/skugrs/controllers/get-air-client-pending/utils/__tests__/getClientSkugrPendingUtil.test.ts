@@ -11,24 +11,28 @@ describe("getClientSkugrPendingUtil", () => {
     await expect(getClientSkugrPendingUtil("yumi")).rejects.toThrow(/Unsupported/);
   });
 
+  it("throws for inactive balun", async () => {
+    await expect(getClientSkugrPendingUtil("balun")).rejects.toThrow(/Unsupported/);
+  });
+
   it("returns only requested konk groups with url", async () => {
-    const balun = await Skugr.create({
-      konkName: "balun",
+    const air = await Skugr.create({
+      konkName: "air",
       prodName: "p1",
-      title: "Balun A",
-      url: "https://balun.com.ua/ua/g1",
+      title: "Air A",
+      url: "https://airballoons.com.ua/g1",
       skus: [],
     });
     await Skugr.create({
-      konkName: "air",
+      konkName: "balun",
       prodName: "p2",
-      title: "Air",
-      url: "https://airballoons.com.ua/g",
+      title: "Balun",
+      url: "https://balun.com.ua/ua/g1",
       skus: [],
     });
 
-    const result = await getClientSkugrPendingUtil("balun");
+    const result = await getClientSkugrPendingUtil("air");
     expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.skugrId).toBe(balun._id.toString());
+    expect(result.items[0]?.skugrId).toBe(air._id.toString());
   });
 });

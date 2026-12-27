@@ -28,7 +28,10 @@ export const correctBandSpikeController = async (req: Request, res: Response): P
   const result = await correctBandSpikeUtil(parseResult.data);
 
   if (!result.ok) {
-    res.status(404).json({ message: result.message });
+    res.status(result.code === "INACTIVE_COMPETITOR" ? 400 : 404).json({
+      message: result.message,
+      errors: [{ code: result.code }],
+    });
     return;
   }
 

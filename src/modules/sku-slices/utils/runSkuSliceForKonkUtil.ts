@@ -25,10 +25,7 @@ import {
 } from "../../sku-reporting/constants/skuSliceRequestJitterMs.js";
 import { isOriginBlockedError } from "../../browser/utils/browserOriginBlockedError.js";
 import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
-import { isPromUaIdleSliceKonk } from "../../browser/promua/promuaIdleMode.js";
 import { resetImpitClientCache } from "../../browser/utils/impitGet.js";
-import { delayAfterSkuFetch } from "../../slices/utils/delayAfterSkuFetch.js";
-import { isPromUaCompanySiteKonk } from "../../slices/config/promUaCompanySiteKonks.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import { loadSlicedSkusForKonk } from "./loadSlicedSkusForKonk.js";
 import { filterSlicedSkusForRotation } from "./filterSlicedSkusForRotation.js";
@@ -36,6 +33,7 @@ import { isSkuSliceDataKeyFilled } from "./isSkuSliceDataKeyFilled.js";
 import type { ISkuSliceRotationMeta } from "../models/skuSliceTypes.js";
 import { ensureSkuSliceDayMeta, upsertSkuSliceDayMeta } from "./skuSliceDayMetaStore.js";
 import { loadDayPointsForProductIds, upsertDayPoint } from "./skuSliceMonthStore.js";
+import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
 
 type SliceCounters = {
   count: number;
@@ -125,7 +123,6 @@ async function delayBetweenSkuFetches(args: {
   listTotal: number;
   fetchesInChunk?: number;
   counters?: SliceCounters;
-  startedAt?: number;
 }): Promise<void> {
   const { konkName, listIndex, listTotal } = args;
   if (listIndex >= listTotal - 1) {
@@ -145,15 +142,6 @@ async function delayBetweenSkuFetches(args: {
     ) {
       return;
     }
-  }
-
-  if (isPromUaIdleSliceKonk(konkName)) {
-    return;
-  }
-
-  if (isPromUaCompanySiteKonk(konkName)) {
-    await delayAfterSkuFetch(konkName, args.startedAt ?? Date.now());
-    return;
   }
 
   const { minMs, maxMs } = resolveSkuSliceRequestJitterMs(konkName);
@@ -362,7 +350,6 @@ async function runAirSkuSliceWithChunks(args: {
         continue;
       }
 
-      const startedAt = Date.now();
       const outcome = await processOneSkuForSlice({
         konkName,
         sliceDate,
@@ -390,7 +377,6 @@ async function runAirSkuSliceWithChunks(args: {
           listTotal: withPid.length,
           fetchesInChunk,
           counters,
-          startedAt,
         });
       }
     }
@@ -438,26 +424,12 @@ async function runStandardSkuSliceLoop(args: {
   counters: SliceCounters;
 }): Promise<SkuSliceAbortReason | null> {
   const { konkName, sliceDate, withPid, counters } = args;
-  const idleProm = isPromUaIdleSliceKonk(konkName);
-  const sliceData: Record<string, unknown> = idleProm
-    ? {
-        ...(await loadDayPointsForProductIds(
-          konkName,
-          withPid.map((sku) => sku.productId!.trim()),
-          sliceDate,
-        )),
-      }
-    : {};
+  const sliceData: Record<string, unknown> = {};
 
   for (let i = 0; i < withPid.length; i++) {
     const sku = withPid[i]!;
     const productKey = sku.productId!.trim();
 
-    if (idleProm && isSkuSliceDataKeyFilled(sliceData[productKey])) {
-      continue;
-    }
-
-    const startedAt = Date.now();
     const outcome = await processOneSkuForSlice({
       konkName,
       sliceDate,
@@ -473,13 +445,12 @@ async function runStandardSkuSliceLoop(args: {
       return outcome;
     }
 
-    if (!idleProm && i < withPid.length - 1) {
+    if (i < withPid.length - 1) {
       await delayBetweenSkuFetches({
         konkName,
         listIndex: i,
         listTotal: withPid.length,
         counters,
-        startedAt,
       });
     }
   }
@@ -490,7 +461,6 @@ async function runStandardSkuSliceLoop(args: {
 /**
  * Собирает срез по всем SKU конкурента: upsert документа, затем по каждому SKU
  * с паузой resolveSkuSliceRequestJitterMs(konk) (дефолт 500–1500 мс, air 2000–5000);
- * Prom company site — adaptive цикл ~700 SKU/час; при PROMUA_IDLE_MODE skip filled, пишет -1/-1 без pace.
  * Air: чанки до 1000 fetch, паузы 10/100/1000, inter-chunk 45–60 мин + reset Impit.
  * ORIGIN_BLOCKED / unsupported / rate_limited / consecutive_invalid (air) обрывает цикл; Perfect consecutive abort снят.
  * Proactive chunk stop не пишет errors.
@@ -510,6 +480,7 @@ export async function runSkuSliceForKonkUtil(
   konkName: string,
   date: Date,
 ): Promise<SkuSliceKonkResult> {
+  throwIfInactiveCompetitor(konkName);
   const log = createLogger({ module: "sku-slices", konkName });
   const sliceDate = toSliceDate(date);
   const skus = await loadSlicedSkusForKonk(konkName, "_id productId");

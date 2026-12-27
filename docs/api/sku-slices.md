@@ -147,15 +147,15 @@
 
 **Ошибки:** 400 (валидация / не air / не sliced / URL mismatch), 401, 403, 404 (sku не найден), 422 (HTML без валидных stock/price; 404/410 витрины — `saved` с `-1/-1`, не 422), 500.
 
-Алиас generic-канала ниже. Для balun/dojdevik использовать `/client/:konkName/...`.
+Алиас generic-канала ниже.
 
 ---
 
 ### GET `/api/sku-slices/client/:konkName/pending`
 
-Очередь SKU client-ingest (`air` | `balun` | `dojdevik`) без валидной точки открытого среза. Те же правила выборки, что у Air pending.
+Очередь SKU client-ingest (`air`) без валидной точки открытого среза. Те же правила выборки, что у Air pending. Inactive `balun` / `dojdevik` — 400.
 
-**Path:** `konkName` — `air`, `balun` или `dojdevik`.
+**Path:** `konkName` — `air`.
 
 **Ответ 200:** как у Air pending (`date`, `items`, `rotation`).
 
@@ -173,14 +173,14 @@
 
 - `sourceUrl` (string, URL) — совпадает с `Sku.url`
 - `html` (string, 1…2_000_000)
-- `cart` (опционально) `{ quantity: number ≥ 0, graphqlPrice: number ≥ 0 | null }` — обязателен для in-stock Prom; для Air не используется
+- `cart` (опционально) `{ quantity: number ≥ 0, graphqlPrice: number ≥ 0 | null }` — для Air не используется
 - `httpStatus` (опционально) — HTTP код main-frame; `404`/`410` пишут `stock: -1`, `price: -1`
 
-OOS Prom с ценой в HTML пишется как `stock: 0` без `cart`. In-stock без `cart` — 422 `CART_REQUIRED`. Dojdevik нормализует пачки в штуки тем же парсером, что серверный stock. 404/410 витрины — `saved` с `-1/-1`, не 422.
+404/410 витрины — `saved` с `-1/-1`, не 422. Inactive `balun` / `dojdevik` — 400.
 
 **Ответ 200:** как у Air PUT.
 
-**Ошибки:** 400 (`NOT_CLIENT_INGEST`, `KONK_MISMATCH`, `NOT_SLICED`, `URL_MISMATCH`, валидация), 401, 403, 404, 422 (`PARSE_FAILED`, `CART_REQUIRED`), 500.
+**Ошибки:** 400 (`NOT_CLIENT_INGEST`, `KONK_MISMATCH`, `NOT_SLICED`, `URL_MISMATCH`, валидация), 401, 403, 404, 422 (`PARSE_FAILED`), 500.
 
 ---
 
@@ -284,13 +284,13 @@ OOS Prom с ценой в HTML пишется как `stock: 0` без `cart`. I
 
 `previous` — прежняя точка, если ключ дня уже был; `null`, если точка создана. `created` — `true`, если точка дня создана этой задачей. `updatedCount` / `days` — по уникальным дням после дедупликации пересечений.
 
-**Ошибки постановки:** 400 валидация; 401; 403; 409 активная задача на тот же skuId; 429 лимит активных задач; 500. Отсутствие SKU / productId — `failed` у задачи (`error`: `Sku not found or sku has no productId`).
+**Ошибки постановки:** 400 валидация; 401; 403; 409 активная задача на тот же skuId; 429 лимит активных задач; 500. Отсутствие SKU / productId — `failed` у задачи (`error`: `Sku not found or sku has no productId`). Inactive SKU (`balun` / `dojdevik`) — `failed` (`error`: `Competitor is inactive: …`).
 
 ---
 
 ### POST `/api/sku-slices/skugr/:skugrId/run-today`
 
-**410** `API_TASKS_MIGRATED`, kind `sku-slices.skugr-run-today`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId }`.
+**410** `API_TASKS_MIGRATED`, kind `sku-slices.skugr-run-today`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId }`. Группа inactive konk — `failed` у задачи, точки дня не пишутся.
 
 ---
 
@@ -342,7 +342,7 @@ Preview pack-flip коррекции одного SKU. Читает полную
 
 ### POST `/api/sku-slices/sku/:skuId/correct-pack-flip`
 
-Постановка ApiTask `sku-slices.pack-flip.correct`. Сервер заново считает preview от подтверждённых якорей и пишет только дни с `action: "rescale"`. Период не ограничивается окном дат. После записи — rematerialize продаж по `[minPatched, maxPatched+1]`. Ответ **202**. Один активный task этого kind на `skuId`. Поллинг: [apitasks](apitasks.md) / [apitasks-frontend](apitasks-frontend.md).
+Постановка ApiTask `sku-slices.pack-flip.correct`. Сервер заново считает preview от подтверждённых якорей и пишет только дни с `action: "rescale"`. Период не ограничивается окном дат. После записи — rematerialize продаж по `[minPatched, maxPatched+1]`. Ответ **202**. Один активный task этого kind на `skuId`. Поллинг: [apitasks](apitasks.md) / [apitasks-frontend](apitasks-frontend.md). Для inactive SKU задача завершается `failed` с `Competitor is inactive`. Preview/GET истории остаются доступны.
 
 **Path:** `skuId` — валидный ObjectId.
 
@@ -475,7 +475,7 @@ Preview pack-flip коррекции одного SKU. Читает полную
 
 `applied` — true только если `apply: true` и был хотя бы один патч. Пустые `patches` при непустом `skipped` — не ошибка.
 
-**Ошибки:** 400 валидация; 401; 403; 404 нет SKU / нет konkName / нет productId; 500.
+**Ошибки:** 400 валидация или `INACTIVE_COMPETITOR` при `apply: true` на inactive SKU; 401; 403; 404 нет SKU / нет konkName / нет productId; 500. Preview (`apply: false`) для inactive остаётся 200.
 
 ---
 
@@ -533,7 +533,7 @@ Discover кандидатов по сохранённому диапазону (
 
 **Ответ 202:** как `POST /api/apitasks` (`taskId`, `pollIntervalMs`, …).
 
-**Ошибки:** 400; 401; 403; 409 дубль resourceKey; 429 лимит активных задач; 500.
+**Ошибки:** 400; 401; 403; 409 дубль resourceKey; 429 лимит активных задач; 500. Задача на band inactive konk завершается `failed`.
 
 ---
 
@@ -613,7 +613,7 @@ Discover кандидатов по сохранённому диапазону (
 
 Без `konkName` (cron / полный прогон): pack-flip auto-apply konks (`perfect`), manufacturer rollup по всем konk среза. Band-spike сюда не входит.
 
-С `konkName`: pack-flip только если konk в `packFlipAutoApplyKonks`, иначе только rollup этого конкурента.
+С `konkName`: pack-flip только если konk в `packFlipAutoApplyKonks`, иначе только rollup этого конкурента. Inactive `konkName` — 400.
 
 **Тело:**
 
@@ -636,11 +636,11 @@ Discover кандидатов по сохранённому диапазону (
 
 **Тело:**
 
-| Поле     | Тип    | Обязательно | Описание                                    |
-| -------- | ------ | ----------- | ------------------------------------------- |
-| dateFrom | string | да          | YYYY-MM-DD, inclusive                       |
-| dateTo   | string | да          | YYYY-MM-DD, inclusive, не раньше dateFrom   |
-| konkName | string | нет         | trim + lowercase; без поля — все конкуренты |
+| Поле     | Тип    | Обязательно | Описание                                                                   |
+| -------- | ------ | ----------- | -------------------------------------------------------------------------- |
+| dateFrom | string | да          | YYYY-MM-DD, inclusive                                                      |
+| dateTo   | string | да          | YYYY-MM-DD, inclusive, не раньше dateFrom                                  |
+| konkName | string | нет         | trim + lowercase; без поля — все конкуренты кроме inactive; inactive — 400 |
 
 **Ответ 202:** как `POST /api/apitasks` (`message`, `data.taskId`, `data.kind`, `data.status`, `data.pollIntervalMs`, …).
 

@@ -79,6 +79,44 @@ describe("updateSkugrByIdController", () => {
     expect((responseJson.data as { isSliced: boolean }).isSliced).toBe(false);
   });
 
+  it("200 updates pageUrl", async () => {
+    const doc = await Skugr.create({
+      konkName: "k",
+      prodName: "p",
+      title: "Old 3",
+      url: "https://k.com/o3",
+      skus: [],
+    });
+
+    const req = {
+      params: { id: doc._id.toString() },
+      body: { pageUrl: "https://k.com/page" },
+    } as unknown as Request;
+
+    await updateSkugrByIdController(req, res);
+
+    expect(responseStatus.code).toBe(200);
+    expect((responseJson.data as { pageUrl: string }).pageUrl).toBe("https://k.com/page");
+  });
+
+  it("400 on invalid pageUrl", async () => {
+    const doc = await Skugr.create({
+      konkName: "k",
+      prodName: "p",
+      title: "Old 4",
+      url: "https://k.com/o4",
+      skus: [],
+    });
+
+    const req = {
+      params: { id: doc._id.toString() },
+      body: { pageUrl: "nope" },
+    } as unknown as Request;
+
+    await updateSkugrByIdController(req, res);
+    expect(responseStatus.code).toBe(400);
+  });
+
   it("200 creates audit event when req.user is present", async () => {
     const user = await createTestUser({ username: `skugr-update-event-${Date.now()}` });
     const doc = await Skugr.create({

@@ -61,6 +61,24 @@ describe("Skugrs router integration", () => {
         .expect(201);
 
       expect(response.body.data.title).toBe("New group");
+      expect(response.body.data.pageUrl).toBe("");
+    });
+
+    it("201 creates skugr with pageUrl", async () => {
+      const response = await request(app)
+        .post("/api/skugrs")
+        .set(createAuthHeader(RoleType.ADMIN))
+        .send({
+          konkName: "k1",
+          prodName: "p1",
+          title: "New group page",
+          url: "https://k1.com/new-page",
+          pageUrl: "https://k1.com/page",
+          skus: [],
+        })
+        .expect(201);
+
+      expect(response.body.data.pageUrl).toBe("https://k1.com/page");
     });
   });
 
@@ -87,7 +105,28 @@ describe("Skugrs router integration", () => {
         .expect(200);
 
       expect(response.body.data.title).toBe("By id");
+      expect(response.body.data.pageUrl).toBe("");
       expect(response.body.data).not.toHaveProperty("skus");
+    });
+  });
+
+  describe("PATCH /api/skugrs/id/:id", () => {
+    it("200 updates pageUrl", async () => {
+      const skugr = await Skugr.create({
+        konkName: "k1",
+        prodName: "p1",
+        title: "Patch page",
+        url: "https://k1.com/patch",
+        skus: [],
+      });
+
+      const response = await request(app)
+        .patch(`/api/skugrs/id/${skugr._id.toString()}`)
+        .set(createAuthHeader(RoleType.ADMIN))
+        .send({ pageUrl: "https://k1.com/page" })
+        .expect(200);
+
+      expect(response.body.data.pageUrl).toBe("https://k1.com/page");
     });
   });
 
@@ -235,42 +274,18 @@ describe("Skugrs router integration", () => {
   });
 
   describe("GET /api/skugrs/client/balun/pending", () => {
-    it("200 returns balun groups", async () => {
-      const balun = await Skugr.create({
-        konkName: "balun",
-        prodName: "p",
-        title: "Balun G",
-        url: "https://balun.com.ua/ua/g1",
-        skus: [],
-      });
-      await Skugr.create({
-        konkName: "air",
-        prodName: "p",
-        title: "Air",
-        url: "https://airballoons.com.ua/g",
-        skus: [],
-      });
-
-      const response = await request(app)
+    it("400 for inactive balun", async () => {
+      await request(app)
         .get("/api/skugrs/client/balun/pending")
         .set(createAuthHeader())
-        .expect(200);
-
-      expect(response.body.data.items).toEqual([
-        {
-          skugrId: balun._id.toString(),
-          title: "Balun G",
-          url: "https://balun.com.ua/ua/g1",
-          prodName: "p",
-        },
-      ]);
+        .expect(400);
     });
   });
 
   describe("POST /api/skugrs/client/balun/id/:id/fill-page", () => {
     const groupUrl = "https://balun.com.ua/ua/g123-pastel";
 
-    it("200 fills Prom listing html", async () => {
+    it("400 for inactive balun fill-page", async () => {
       const skugr = await Skugr.create({
         konkName: "balun",
         prodName: "acme",
@@ -278,7 +293,7 @@ describe("Skugrs router integration", () => {
         url: groupUrl,
         skus: [],
       });
-      const response = await request(app)
+      await request(app)
         .post(`/api/skugrs/client/balun/id/${skugr._id.toString()}/fill-page`)
         .set(createAuthHeader())
         .send({
@@ -289,11 +304,8 @@ describe("Skugrs router integration", () => {
             data-product-url="/ua/p333.html"
             data-product-big-picture="https://images.prom.ua/c.jpg"></button>`,
         })
-        .expect(200);
-
-      expect(response.body.data.productsOnPage).toBe(1);
-      expect(response.body.data.stats.created).toBe(1);
-      expect(await Sku.countDocuments({ productId: "balun-333" })).toBe(1);
+        .expect(400);
+      expect(await Sku.countDocuments({ productId: "balun-333" })).toBe(0);
     });
   });
 

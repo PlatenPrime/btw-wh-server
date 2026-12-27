@@ -60,6 +60,7 @@ describe("getSkugrByIdController", () => {
     expect(responseStatus.code).toBe(200);
     const data = responseJson.data as Record<string, unknown>;
     expect(data.title).toBe("G");
+    expect(data.pageUrl).toBe("");
     expect(data).not.toHaveProperty("skus");
   });
 

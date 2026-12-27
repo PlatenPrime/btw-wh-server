@@ -50,6 +50,10 @@ Pie — синхронный `POST /api/sku-chart-reports/selection/skus-pie` с
 - Без поля или `false` — колонки «Фото» нет (default). Для `sku-skugr-skus-share` это breaking: раньше превью были всегда.
 - Размер превью на бекенде (100×100) фронту не конфигурируется.
 
+## Экспорт товарных групп
+
+Kind `skugrs-export`: `POST /api/excel-jobs` с `params: {}`. Файл — все группы, без фильтров. Колонки: Назва, Конкурент, Виробник, Посилання (`url`), Кількість товарів. Поле `pageUrl` в Excel не входит.
+
 ## Не трогать
 
 JSON графиков и sales-reports (`/api/sku-chart-reports`, `/api/sku-sales-reports`) без изменений контракта ответа; body selection pie расширен режимом `selectAll`. Analog comparison API удалён (2026-11-07).

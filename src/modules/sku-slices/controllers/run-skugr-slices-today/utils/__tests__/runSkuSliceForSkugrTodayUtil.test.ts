@@ -14,16 +14,10 @@ vi.mock("../../../../../../utils/delay.js", () => ({
 vi.mock("../../../../../../utils/jitterMs.js", () => ({
   jitterMs: vi.fn((min: number) => min),
 }));
-vi.mock("../../../../../browser/promua/promuaIdleMode.js", () => ({
-  PROMUA_IDLE_MODE: false,
-  isPromUaIdleSliceKonk: vi.fn(() => false),
-}));
-
 import { getSkuStockDataUtil } from "../../../../../skus/utils/getSkuStockDataUtil.js";
 import { Sku } from "../../../../../skus/models/Sku.js";
 import { Skugr } from "../../../../../skugrs/models/Skugr.js";
 import { runSkuSliceForSkugrTodayUtil } from "../runSkuSliceForSkugrTodayUtil.js";
-import { PromUaRateLimitedError } from "../../../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 
 describe("runSkuSliceForSkugrTodayUtil", () => {
   beforeEach(async () => {
@@ -172,48 +166,28 @@ describe("runSkuSliceForSkugrTodayUtil", () => {
     expect(getSkuStockDataUtil).not.toHaveBeenCalled();
   });
 
-  it("aborts remaining SKUs on Prom 429 without writing the limited key", async () => {
-    const sku1 = await Sku.create({
+  it("rejects inactive balun without writing day-meta or points", async () => {
+    const sku = await Sku.create({
       konkName: "balun",
       prodName: "pd",
       productId: "balun-1",
       title: "T1",
       url: "https://e.com/1",
     });
-    const sku2 = await Sku.create({
-      konkName: "balun",
-      prodName: "pd",
-      productId: "balun-2",
-      title: "T2",
-      url: "https://e.com/2",
-    });
     const skugr = await Skugr.create({
       konkName: "balun",
       prodName: "pd",
       title: "G",
       url: "https://e.com/g",
-      skus: [sku1._id, sku2._id],
+      skus: [sku._id],
     });
 
-    vi.mocked(getSkuStockDataUtil)
-      .mockResolvedValueOnce({ stock: 3, price: 9 })
-      .mockRejectedValueOnce(new PromUaRateLimitedError("429"));
-
-    const result = await runSkuSliceForSkugrTodayUtil({
-      skugrId: skugr._id.toString(),
-    });
-
-    expect(result).toMatchObject({
-      total: 2,
-      count: 1,
-      invalid: 0,
-      errors: 1,
-    });
-    expect(getSkuStockDataUtil).toHaveBeenCalledTimes(2);
-    expect(await getDayPoint("balun", "balun-1", result!.sliceDate)).toEqual({
-      stock: 3,
-      price: 9,
-    });
-    expect(await getDayPoint("balun", "balun-2", result!.sliceDate)).toBeNull();
+    await expect(
+      runSkuSliceForSkugrTodayUtil({
+        skugrId: skugr._id.toString(),
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
+    expect(getSkuStockDataUtil).not.toHaveBeenCalled();
+    expect(await getDayPoint("balun", "balun-1", toSliceDate(new Date()))).toBeNull();
   });
 });

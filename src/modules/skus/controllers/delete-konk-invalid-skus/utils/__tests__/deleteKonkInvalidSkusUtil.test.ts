@@ -73,4 +73,35 @@ describe("deleteKonkInvalidSkusUtil", () => {
     expect(left[0]?.productId).toBe("air-good");
     expect(left[0]?.isInvalid).toBe(false);
   });
+
+  it("rejects inactive konk", async () => {
+    await expect(deleteKonkInvalidSkusUtil("balun")).rejects.toMatchObject({
+      code: "INACTIVE_COMPETITOR",
+    });
+  });
+
+  it("does not delete inactive invalid skus when konkName is all", async () => {
+    await Sku.create({
+      konkName: "balun",
+      prodName: "p",
+      productId: "balun-bad",
+      title: "Bad",
+      url: "https://ex.com/balun-bad",
+      isInvalid: true,
+    });
+    await Sku.create({
+      konkName: "air",
+      prodName: "p",
+      productId: "air-bad",
+      title: "Bad",
+      url: "https://ex.com/air-bad",
+      isInvalid: true,
+    });
+
+    const r = await deleteKonkInvalidSkusUtil("all");
+    expect(r.deletedCount).toBe(1);
+    const left = await Sku.find({}).lean();
+    expect(left).toHaveLength(1);
+    expect(left[0]?.productId).toBe("balun-bad");
+  });
 });

@@ -24,6 +24,7 @@ export const createSkugrUtil = async (input: CreateSkugrInput): Promise<ISkugr> 
     prodName: input.prodName,
     title: input.title,
     url: input.url,
+    pageUrl: input.pageUrl ?? "",
     skus: uniqueIds,
   });
 

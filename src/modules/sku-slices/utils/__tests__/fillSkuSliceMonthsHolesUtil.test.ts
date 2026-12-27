@@ -161,6 +161,10 @@ describe("fillSkuSliceMonthsHolesUtil", () => {
       "2026-09-02": { stock: 1, price: 1 },
       "2026-09-04": { stock: 1, price: 1 },
     });
+    await seedMonth("svbum", "svbum-1", "2026-09-01", {
+      "2026-09-02": { stock: 2, price: 2 },
+      "2026-09-04": { stock: 2, price: 2 },
+    });
     await seedMonth("balun", "balun-1", "2026-09-01", {
       "2026-09-02": { stock: 2, price: 2 },
       "2026-09-04": { stock: 2, price: 2 },
@@ -170,7 +174,18 @@ describe("fillSkuSliceMonthsHolesUtil", () => {
     expect(materializeSkuSliceSalesDateRange).toHaveBeenCalledTimes(2);
     expect(
       vi.mocked(materializeSkuSliceSalesDateRange).mock.calls.map((c) => c[0].konkName),
-    ).toEqual(["air", "balun"]);
+    ).toEqual(["air", "svbum"]);
+  });
+
+  it("skips inactive konk even when requested explicitly", async () => {
+    await seedMonth("balun", "balun-1", "2026-09-01", {
+      "2026-09-02": { stock: 2, price: 2 },
+      "2026-09-04": { stock: 2, price: 2 },
+    });
+    const result = await fillSkuSliceMonthsHolesUtil({ apply: true, konkName: "balun" });
+    expect(result.konkCount).toBe(0);
+    expect(result.fixedDays).toBe(0);
+    expect(materializeSkuSliceSalesDateRange).not.toHaveBeenCalled();
   });
 
   it("aborts before writing when signal is aborted", async () => {
@@ -189,7 +204,7 @@ describe("fillSkuSliceMonthsHolesUtil", () => {
   });
 
   it("does not rematerialize when nothing was filled", async () => {
-    await seedMonth("balun", "balun-1", "2026-09-01", {
+    await seedMonth("svbum", "svbum-1", "2026-09-01", {
       "2026-09-02": { stock: 1, price: 1 },
     });
     const result = await fillSkuSliceMonthsHolesUtil({ apply: true });

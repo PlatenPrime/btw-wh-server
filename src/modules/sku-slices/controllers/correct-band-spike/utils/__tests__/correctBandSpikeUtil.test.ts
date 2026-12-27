@@ -131,11 +131,11 @@ describe("correctBandSpikeUtil", () => {
   it("sets applied true only when apply and patches exist", async () => {
     vi.mocked(Sku.findById).mockReturnValue({
       select: () => ({
-        lean: async () => ({ konkName: "balun", productId: "b-1" }),
+        lean: async () => ({ konkName: "svbum", productId: "b-1" }),
       }),
     } as never);
     vi.mocked(correctManualBandSpikesForRangeUtil).mockResolvedValue({
-      konkName: "balun",
+      konkName: "svbum",
       apply: true,
       window: { dateFrom: "2026-09-14", dateTo: "2026-09-14" },
       band: { min: 9000, max: 11000 },
@@ -155,5 +155,53 @@ describe("correctBandSpikeUtil", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.applied).toBe(true);
+  });
+
+  it("rejects apply for inactive competitor", async () => {
+    vi.mocked(Sku.findById).mockReturnValue({
+      select: () => ({
+        lean: async () => ({ konkName: "balun", productId: "b-1" }),
+      }),
+    } as never);
+
+    const result = await correctBandSpikeUtil({
+      skuId,
+      dateFrom: new Date("2026-09-14T00:00:00.000Z"),
+      dateTo: new Date("2026-09-14T00:00:00.000Z"),
+      stockMin: 9000,
+      stockMax: 11000,
+      apply: true,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "INACTIVE_COMPETITOR" });
+    expect(correctManualBandSpikesForRangeUtil).not.toHaveBeenCalled();
+  });
+
+  it("allows preview for inactive competitor", async () => {
+    vi.mocked(Sku.findById).mockReturnValue({
+      select: () => ({
+        lean: async () => ({ konkName: "balun", productId: "b-1" }),
+      }),
+    } as never);
+    vi.mocked(correctManualBandSpikesForRangeUtil).mockResolvedValue({
+      konkName: "balun",
+      apply: false,
+      window: { dateFrom: "2026-09-14", dateTo: "2026-09-16" },
+      band: { min: 9000, max: 11000 },
+      patched: [{ productId: "b-1", date: "2026-09-15", from: 9937, to: 59 }],
+      skipped: [],
+    });
+
+    const result = await correctBandSpikeUtil({
+      skuId,
+      dateFrom: new Date("2026-09-14T00:00:00.000Z"),
+      dateTo: new Date("2026-09-16T00:00:00.000Z"),
+      stockMin: 9000,
+      stockMax: 11000,
+      apply: false,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(correctManualBandSpikesForRangeUtil).toHaveBeenCalled();
   });
 });

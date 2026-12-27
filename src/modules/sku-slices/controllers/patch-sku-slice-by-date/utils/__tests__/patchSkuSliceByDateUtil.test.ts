@@ -157,4 +157,28 @@ describe("patchSkuSliceByDateUtil", () => {
       ),
     ).rejects.toBeInstanceOf(ApiTaskAbortedError);
   });
+
+  it("rejects inactive competitor without writing", async () => {
+    const sku = await Sku.create({
+      konkName: "balun",
+      prodName: "pd",
+      productId: "balun-1",
+      title: "T",
+      url: "https://balun.example/1",
+    });
+    const date = new Date("2026-09-20T00:00:00.000Z");
+    await seedSkuSliceMonthDay("balun", date, {
+      "balun-1": { stock: 4, price: 2 },
+    });
+
+    await expect(
+      patchSkuSliceByDateUtil({
+        skuId: sku._id.toString(),
+        date,
+        stock: 1,
+        price: 1,
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
+    expect(await getDayPoint("balun", "balun-1", date)).toEqual({ stock: 4, price: 2 });
+  });
 });

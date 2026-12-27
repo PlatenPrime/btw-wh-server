@@ -3,9 +3,9 @@ import { putClientSkuSliceSchema } from "../putClientSkuSliceSchema.js";
 
 describe("putClientSkuSliceSchema", () => {
   const valid = {
-    konkName: "balun",
+    konkName: "air",
     skuId: "507f1f77bcf86cd799439011",
-    sourceUrl: "https://balun.com.ua/ua/p1-x.html",
+    sourceUrl: "https://air.example/p1-x.html",
     html: "<html>ok</html>",
     cart: { quantity: 4, graphqlPrice: 1.2 },
   };
@@ -21,6 +21,7 @@ describe("putClientSkuSliceSchema", () => {
 
   it("rejects unsupported konk", () => {
     expect(putClientSkuSliceSchema.safeParse({ ...valid, konkName: "yumi" }).success).toBe(false);
+    expect(putClientSkuSliceSchema.safeParse({ ...valid, konkName: "balun" }).success).toBe(false);
   });
 
   it("rejects negative cart quantity", () => {

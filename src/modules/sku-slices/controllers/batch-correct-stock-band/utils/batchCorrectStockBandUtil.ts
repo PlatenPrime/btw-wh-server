@@ -4,6 +4,8 @@ import {
   type CorrectManualBandSpikesForRangeResult,
 } from "../../../utils/correctManualBandSpikesForRangeUtil.js";
 import type { BatchCorrectStockBandInput } from "../schemas/batchCorrectStockBandSchema.js";
+import { isInactiveCompetitor } from "../../../../slices/config/inactiveCompetitors.js";
+import { INACTIVE_COMPETITOR_CODE } from "../../../../slices/utils/inactiveCompetitorError.js";
 
 export type BatchCorrectStockBandOkResult = {
   ok: true;
@@ -13,7 +15,7 @@ export type BatchCorrectStockBandOkResult = {
 
 export type BatchCorrectStockBandFailResult = {
   ok: false;
-  code: "BAND_NOT_FOUND";
+  code: "BAND_NOT_FOUND" | typeof INACTIVE_COMPETITOR_CODE;
   message: string;
 };
 
@@ -35,6 +37,13 @@ export async function batchCorrectStockBandUtil(
   const stockBand = await SkuStockBand.findById(input.bandId).lean();
   if (!stockBand) {
     return { ok: false, code: "BAND_NOT_FOUND", message: "Sku stock band not found" };
+  }
+  if (isInactiveCompetitor(stockBand.konk.name)) {
+    return {
+      ok: false,
+      code: INACTIVE_COMPETITOR_CODE,
+      message: `Competitor is inactive: ${stockBand.konk.name}`,
+    };
   }
 
   const result = await correctManualBandSpikesForRangeUtil({

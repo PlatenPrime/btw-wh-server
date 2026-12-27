@@ -18,7 +18,7 @@ Backfill rollup: `npx tsx src/modules/sku-slices/scripts/runBackfillSkuSliceSale
 
 Внутренние дырки в `days` (нет ключа дня либо `-1` в stock или price, включая частичный `-1`) закрываются копией целиком левой валидной точки, только если contiguous run ограничен filled-точками слева и справа. Хвосты и начало истории без правого или левого якоря не заполняются — так сохраняется сырой ряд для признания SKU невалидным. Полный проход истории: `runFillSkuSliceMonthHoles.ts` (dry-run по умолчанию, запись с `--apply`). Еженедельный крон `SkuInvalid` сначала закрывает дырки текущего и предыдущего календарного месяца, затем пересчитывает `isInvalid`. Внепланово тот же fill за выбранный период плюс sync флага — ApiTask `sku-slices.fill-holes.run`. После записи пересчитывается manufacturer rollup за затронутые дни `D` и `D+1`.
 
-One-shot rescale фасовки dojdevik: `runRescaleDojdevikPackSlices.ts` сравнивает legacy packSize (старый regex по любой «кількість») с актуальным `extractDojdevikPackCount` по live HTML карточки и переписывает историю `SkuSliceMonth` формулой `stock' = stock × new/old`, `price' = price × old/new` (sentinel `-1` не трогает). Это не pack-flip: детект кратной инверсии между днями здесь не используется и для кейса коробка/набір опасен. После apply нужен backfill продаж за затронутый диапазон; правильный парсер на прод имеет смысл деплоить уже после выравнивания истории.
+Balun и dojdevik заморожены (`inactiveCompetitors`): новые срезы, fill дырок, PATCH, pack-flip apply, band-spike apply, backfill rollup и прочие мутации истории для них не выполняются. Уже записанные `SkuSliceMonth` и rollup в Mongo не чистятся и не мигрируются. GET каталога, точек, day-status, продаж и discover/preview pack-flip / band-spike читают эту историю без записи.
 
 ### SkuSliceDayMeta
 
@@ -36,26 +36,26 @@ Slim документ `(konkName, date)` без точек: `rotationMeta`, `sta
 
 - **Sku** — `productId` совпадает с ключами в `SkuSliceMonth`.
 - **Skugr** — cron и client-pending обходят только SKU из групп с `isSliced: true`.
-- **browser** — серверный скрапинг через `getSkuStockDataUtil`. При idle Air и Prom company site Balun/Dojdevik сеть не вызывают и пишут `-1/-1`. HTML-парсеры Air и Prom используются в client-ingestion.
+- **browser** — серверный скрапинг через `getSkuStockDataUtil`. При idle Air сеть не вызывается и пишутся `-1/-1`. Balun/Dojdevik в scrape не участвуют. HTML-парсер Air используется в client-ingestion.
 
 ## Сбор данных
 
-Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/config/excludedCompetitors` (сейчас из sku-cron исключён `yumi`; Air, Balun и Dojdevik в primary cron остаются). При idle Air / Balun / Dojdevik ночной прогон быстро пишет `-1/-1` без HTTP к витрине и без scrape-pace; уже валидная точка не перезаписывается. Когда idle выключен, Balun и dojdevik идут **последовательно** (общий Prom IP); остальные konk по-прежнему параллельно. Rotation в `sliceRotationByKonk` сейчас пустая: Air берёт полный sliced-каталог за день. Jitter из `resolveSkuSliceRequestJitterMs` / `competitorScrapeProfiles`; для Prom — adaptive цикл ~700 SKU/час (джиттер 4.5–6 с). Для Air — ярусы пауз и **чанки по 1000 HTTP fetch** с паузой 45–60 мин и `resetImpitClientCache`. Следующий чанк только по pending (valid точка в months skip без fetch). Abort: Cloudflare `ORIGIN_BLOCKED`, Prom HTTP 429 (`rate_limited`), unsupported konk, либо **15 подряд** soft-invalid. 429 не ретраится. TG-итог по konk включает `abortReason`. Ключ даты — `toNextKyivSliceDate`.
+Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/config/excludedCompetitors` (сейчас `yumi`, `balun`, `dojdevik`). При idle Air ночной прогон пишет `-1/-1` без HTTP к витрине; уже валидная точка не перезаписывается. Оставшиеся konk идут параллельно. Rotation в `sliceRotationByKonk` сейчас пустая: Air берёт полный sliced-каталог за день. Jitter из `resolveSkuSliceRequestJitterMs` / `competitorScrapeProfiles`. Для Air — ярусы пауз и **чанки по 1000 HTTP fetch** с паузой 45–60 мин и `resetImpitClientCache`. Следующий чанк только по pending (valid точка в months skip без fetch). Abort: Cloudflare `ORIGIN_BLOCKED`, unsupported konk, либо **15 подряд** soft-invalid. TG-итог по konk включает `abortReason`. Ключ даты — `toNextKyivSliceDate`. Inactive konks в TG уходят как excluded, срез по ним не стартует.
 
-После срезов всех конкурентов — post-pass: pack-flip auto-apply (`perfect`) старым однодневным inverse-детектором, manufacturer rollup. Авто-коррекций всплесков остатка нет. ApiTask `sku-slices.post-corrections.run` повторяет тот же набор (со скоупом по `konkName`, если задан).
+После срезов — post-pass: pack-flip auto-apply (`perfect`) старым однодневным inverse-детектором, manufacturer rollup без inactive konks. Авто-коррекций всплесков остатка нет. ApiTask `sku-slices.post-corrections.run` повторяет тот же набор; scoped `konkName` для inactive отклоняется на валидации.
 
-Плато pack-flip (несколько дней на масштабе пачек, в том числе со скидкой поверх фасовки) ищет отдельный stock-led детектор: фактор — целый множитель остатка ≥ 2, цена должна прыгнуть в противоположную сторону, совпадение множителя цены с остатком не требуется. Каталожный `GET .../pack-flips` и per-SKU preview читают полную историю SKU, чтобы узкое окно дат не обрезало плато. Коррекция одного SKU — ручное подтверждение якорных дней и ApiTask `sku-slices.pack-flip.correct`: пересчёт `stock × k` / `price / k` сохраняет продажи и скидки внутри плато; якоря и `-1` не переписываются. Без валидного якоря сегмент остаётся `ambiguous` и не пишется. После записи rematerialize продаж идёт по всему span патчей плюс следующий день. Ночной cron dojdevik не автопатчит.
+Плато pack-flip (несколько дней на масштабе пачек, в том числе со скидкой поверх фасовки) ищет отдельный stock-led детектор: фактор — целый множитель остатка ≥ 2, цена должна прыгнуть в противоположную сторону, совпадение множителя цены с остатком не требуется. Каталожный `GET .../pack-flips` и per-SKU preview читают полную историю SKU, в том числе inactive, чтобы узкое окно дат не обрезало плато. Коррекция одного SKU — ручное подтверждение якорных дней и ApiTask `sku-slices.pack-flip.correct`: пересчёт `stock × k` / `price / k` сохраняет продажи и скидки внутри плато; якоря и `-1` не переписываются. Без валидного якоря сегмент остаётся `ambiguous` и не пишется. После записи rematerialize продаж идёт по всему span патчей плюс следующий день. Для inactive apply падает с `INACTIVE_COMPETITOR`.
 
 Всплески остатка правятся вручную с клиента: discovery кандидатов (`POST .../band-spike/discover`) по `konkName` + `[stockMin, stockMax]` + даты (exit вне band, без `normalMax`), затем точечный RTL sandwich `small → band → small` на одном SKU (`POST .../sku/:skuId/correct-band-spike`, preview → apply). Правый якорь обязателен; отсутствующий left при валидном right не блокирует патч.
 
 Параллельно — сохранённые диапазоны ([sku-stock-bands](sku-stock-bands.md)): `POST .../stock-bands/:bandId/discover` фильтрует sandwich через `normalMax` (left optional), batch ApiTask `sku-slices.stock-band.batch-correct` — тот же RTL. Гайд: [frontend: sku-stock-bands](../frontend/sku-stock-bands.md).
 
-### Client-ingestion для Air, Balun, Dojdevik
+### Client-ingestion для Air
 
-1. `GET /client/:konkName/pending` — очередь missing/`-1` среди sliced SKU konk по открытым точкам в months. Air-алиасы `/client/air/*` сохранены.
-2. `PUT /client/:konkName/sku/:skuId` — HTML (для in-stock Prom ещё cart outcome) → запись в months только если ключ отсутствует или `-1`; rollup manufacturer sales после `saved` — асинхронный coalesce. HTTP 404/410 карточки пишут `-1/-1`.
+1. `GET /client/:konkName/pending` — очередь missing/`-1` среди sliced SKU konk по открытым точкам в months. Air-алиасы `/client/air/*` сохранены. Balun/Dojdevik дают 400.
+2. `PUT /client/:konkName/sku/:skuId` — HTML → запись в months только если ключ отсутствует или `-1`; rollup manufacturer sales после `saved` — асинхронный coalesce. HTTP 404/410 карточки пишут `-1/-1`.
 
-Сервер остаётся парсером: Air читает остаток из HTML, Prom OOS — из HTML, Prom in-stock требует клиентский GraphQL clamp. Server compensation эти три konk не опрашивает.
+Сервер остаётся парсером Air HTML. Server compensation Air, Balun и Dojdevik не опрашивает.
 
 Гайд: [frontend: client-scrape-compensation](../frontend/client-scrape-compensation.md).
 
@@ -79,8 +79,8 @@ Cron ежедневно 20:00 Europe/Kiev; конкуренты из `slices/con
 - `GET /api/sku-slices/sku/:skuId/range` — плотный ряд с forward-fill
 - `GET /api/sku-slices/client/air/pending` — очередь client-ingest Air (алиас)
 - `PUT /api/sku-slices/client/air/sku/:skuId` — запись точки Air из HTML (алиас)
-- `GET /api/sku-slices/client/:konkName/pending` — очередь client-ingest air/balun/dojdevik
-- `PUT /api/sku-slices/client/:konkName/sku/:skuId` — запись точки из HTML (+ cart для Prom)
+- `GET /api/sku-slices/client/:konkName/pending` — очередь client-ingest `air`
+- `PUT /api/sku-slices/client/:konkName/sku/:skuId` — запись точки Air из HTML
 
 Подробности: [API sku-slices](../api/sku-slices.md).
 

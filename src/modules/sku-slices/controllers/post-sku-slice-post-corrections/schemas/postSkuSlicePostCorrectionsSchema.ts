@@ -2,6 +2,7 @@ import { z } from "zod";
 import { dateStringSchema } from "../../../../sku-reporting/schemas/dateSchema.js";
 import { enumerateReportingDates } from "../../../../sku-reporting/utils/skugrReporting.js";
 import { toSliceDate } from "../../../../../utils/sliceDate.js";
+import { isInactiveCompetitor } from "../../../../slices/config/inactiveCompetitors.js";
 
 export const POST_CORRECTIONS_MAX_RANGE_DAYS = 31;
 
@@ -16,7 +17,7 @@ export const postSkuSlicePostCorrectionsSchema = z
     dateFrom: postCorrectionReportingDateSchema,
     dateTo: postCorrectionReportingDateSchema,
     apply: z.boolean().optional().default(false),
-    /** Если задан — скоуп шагов на этого конкурента; RTL band только при balun. */
+    /** Если задан — скоуп шагов на этого конкурента. Inactive — ошибка валидации. */
     konkName: z
       .string()
       .trim()
@@ -26,6 +27,13 @@ export const postSkuSlicePostCorrectionsSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
+    if (value.konkName && isInactiveCompetitor(value.konkName)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Competitor is inactive",
+        path: ["konkName"],
+      });
+    }
     const from = toSliceDate(value.dateFrom);
     const to = toSliceDate(value.dateTo);
     if (from.getTime() > to.getTime()) {

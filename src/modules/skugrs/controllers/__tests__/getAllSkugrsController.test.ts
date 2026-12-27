@@ -54,8 +54,9 @@ describe("getAllSkugrsController", () => {
     await getAllSkugrsController(req, res);
 
     expect(responseStatus.code).toBe(200);
-    const data = responseJson.data as unknown[];
+    const data = responseJson.data as Array<{ pageUrl: string }>;
     expect(data).toHaveLength(1);
+    expect(data[0].pageUrl).toBe("");
     expect((responseJson.pagination as { total: number }).total).toBe(1);
   });
 

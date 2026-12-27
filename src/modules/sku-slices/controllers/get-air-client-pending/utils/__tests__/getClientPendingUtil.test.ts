@@ -23,35 +23,40 @@ describe("getClientPendingUtil", () => {
     expect(loadSlicedSkusForKonk).not.toHaveBeenCalled();
   });
 
-  it("queues balun missing and -1 points", async () => {
+  it("rejects inactive balun", async () => {
+    await expect(getClientPendingUtil("Balun", now)).rejects.toThrow(/Unsupported/);
+    expect(loadSlicedSkusForKonk).not.toHaveBeenCalled();
+  });
+
+  it("queues air missing and -1 points", async () => {
     vi.mocked(loadSlicedSkusForKonk).mockResolvedValue([
       {
         _id: { toString: () => "s1" },
-        productId: "balun-valid",
+        productId: "air-valid",
         title: "Valid",
-        url: "https://balun.com.ua/ua/p1.html",
+        url: "https://air.example/p1.html",
       },
       {
         _id: { toString: () => "s2" },
-        productId: "balun-minus",
+        productId: "air-minus",
         title: "Minus",
-        url: "https://balun.com.ua/ua/p2.html",
+        url: "https://air.example/p2.html",
       },
       {
         _id: { toString: () => "s3" },
-        productId: "balun-missing",
+        productId: "air-missing",
         title: "Missing",
-        url: "https://balun.com.ua/ua/p3.html",
+        url: "https://air.example/p3.html",
       },
     ] as never);
     vi.mocked(loadDayPointsForProductIds).mockResolvedValue({
-      "balun-valid": { stock: 4, price: 1.1 },
-      "balun-minus": { stock: -1, price: -1 },
+      "air-valid": { stock: 4, price: 1.1 },
+      "air-minus": { stock: -1, price: -1 },
     });
 
-    const result = await getClientPendingUtil("Balun", now);
+    const result = await getClientPendingUtil("Air", now);
 
-    expect(loadSlicedSkusForKonk).toHaveBeenCalledWith("balun", "_id productId title url");
-    expect(result.items.map((item) => item.productId)).toEqual(["balun-minus", "balun-missing"]);
+    expect(loadSlicedSkusForKonk).toHaveBeenCalledWith("air", "_id productId title url");
+    expect(result.items.map((item) => item.productId)).toEqual(["air-minus", "air-missing"]);
   });
 });

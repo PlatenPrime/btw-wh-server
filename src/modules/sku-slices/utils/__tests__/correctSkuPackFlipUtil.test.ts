@@ -34,22 +34,22 @@ describe("correctSkuPackFlipUtil", () => {
 
   it("writes rescale days, keeps anchors, and expands the plateau", async () => {
     const sku = await Sku.create({
-      konkName: "dojdevik",
+      konkName: "perfect",
       prodName: "candles",
       productId: "doj-1",
       title: "Candles",
-      url: "https://dojdevik.example/1",
+      url: "https://perfect.example/1",
     });
-    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-20T00:00:00.000Z"), {
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-20T00:00:00.000Z"), {
       "doj-1": { stock: 3864, price: 6.27 },
     });
-    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-21T00:00:00.000Z"), {
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-21T00:00:00.000Z"), {
       "doj-1": { stock: 322, price: 63.92 },
     });
-    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-22T00:00:00.000Z"), {
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-22T00:00:00.000Z"), {
       "doj-1": { stock: 322, price: 63.92 },
     });
-    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-23T00:00:00.000Z"), {
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-23T00:00:00.000Z"), {
       "doj-1": { stock: 3864, price: 6.27 },
     });
 
@@ -70,21 +70,55 @@ describe("correctSkuPackFlipUtil", () => {
     if (!result.ok) return;
     expect(result.applied).toBe(true);
     expect(result.patches).toHaveLength(2);
-    expect(await getDayPoint("dojdevik", "doj-1", new Date("2026-12-20T00:00:00.000Z"))).toEqual({
+    expect(await getDayPoint("perfect", "doj-1", new Date("2026-12-20T00:00:00.000Z"))).toEqual({
       stock: 3864,
       price: 6.27,
     });
-    expect(await getDayPoint("dojdevik", "doj-1", new Date("2026-12-21T00:00:00.000Z"))).toEqual({
+    expect(await getDayPoint("perfect", "doj-1", new Date("2026-12-21T00:00:00.000Z"))).toEqual({
       stock: 3864,
       price: 5.33,
     });
-    expect(await getDayPoint("dojdevik", "doj-1", new Date("2026-12-22T00:00:00.000Z"))).toEqual({
+    expect(await getDayPoint("perfect", "doj-1", new Date("2026-12-22T00:00:00.000Z"))).toEqual({
       stock: 3864,
       price: 5.33,
     });
   });
 
   it("does not write when anchors miss the segment", async () => {
+    const sku = await Sku.create({
+      konkName: "perfect",
+      prodName: "candles",
+      productId: "doj-1",
+      title: "Candles",
+      url: "https://perfect.example/1",
+    });
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-20T00:00:00.000Z"), {
+      "doj-1": { stock: 3864, price: 6.27 },
+    });
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-21T00:00:00.000Z"), {
+      "doj-1": { stock: 322, price: 63.92 },
+    });
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-22T00:00:00.000Z"), {
+      "doj-1": { stock: 3864, price: 6.27 },
+    });
+    await seedSkuSliceMonthDay("perfect", new Date("2026-12-23T00:00:00.000Z"), {
+      "doj-1": { stock: 3864, price: 6.27 },
+    });
+
+    const result = await correctSkuPackFlipUtil({
+      skuId: sku._id.toString(),
+      anchorDates: ["2026-12-23"],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.applied).toBe(false);
+    expect(await getDayPoint("perfect", "doj-1", new Date("2026-12-21T00:00:00.000Z"))).toEqual({
+      stock: 322,
+      price: 63.92,
+    });
+  });
+
+  it("rejects inactive competitor without writing history", async () => {
     const sku = await Sku.create({
       konkName: "dojdevik",
       prodName: "candles",
@@ -101,17 +135,13 @@ describe("correctSkuPackFlipUtil", () => {
     await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-22T00:00:00.000Z"), {
       "doj-1": { stock: 3864, price: 6.27 },
     });
-    await seedSkuSliceMonthDay("dojdevik", new Date("2026-12-23T00:00:00.000Z"), {
-      "doj-1": { stock: 3864, price: 6.27 },
-    });
 
-    const result = await correctSkuPackFlipUtil({
-      skuId: sku._id.toString(),
-      anchorDates: ["2026-12-23"],
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.applied).toBe(false);
+    await expect(
+      correctSkuPackFlipUtil({
+        skuId: sku._id.toString(),
+        anchorDates: ["2026-12-20"],
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
     expect(await getDayPoint("dojdevik", "doj-1", new Date("2026-12-21T00:00:00.000Z"))).toEqual({
       stock: 322,
       price: 63.92,

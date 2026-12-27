@@ -26,6 +26,7 @@ import {
   runArtsExportWithStocks,
   runGraboSkus,
   runPosesExportStocks,
+  runSkugrsExport,
   runZonesExport,
 } from "./runners/runWarehouseExcelKinds.js";
 
@@ -49,6 +50,7 @@ const RUNNERS: Record<ExcelJobKind, ExcelJobKindRunner> = {
   "poses-export-stocks": runPosesExportStocks,
   "zones-export": runZonesExport,
   "grabo-skus": runGraboSkus,
+  "skugrs-export": runSkugrsExport,
 };
 
 export async function runExcelJobKind(

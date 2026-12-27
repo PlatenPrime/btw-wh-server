@@ -110,4 +110,30 @@ describe("patchSkuSliceByDateRangeUtil", () => {
       ),
     ).rejects.toBeInstanceOf(ApiTaskAbortedError);
   });
+
+  it("rejects inactive competitor without writing", async () => {
+    const sku = await Sku.create({
+      konkName: "dojdevik",
+      prodName: "pd",
+      productId: "doj-range",
+      title: "T",
+      url: "https://dojdevik.example/range",
+    });
+    await seedSkuSliceMonthDay("dojdevik", new Date("2026-09-20T00:00:00.000Z"), {
+      "doj-range": { stock: 5, price: 1 },
+    });
+
+    await expect(
+      patchSkuSliceByDateRangeUtil({
+        skuId: sku._id.toString(),
+        dateFrom: new Date("2026-09-20T00:00:00.000Z"),
+        dateTo: new Date("2026-09-21T00:00:00.000Z"),
+        stock: 1,
+        price: 2,
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_COMPETITOR" });
+    expect(
+      await getDayPoint("dojdevik", "doj-range", new Date("2026-09-20T00:00:00.000Z")),
+    ).toEqual({ stock: 5, price: 1 });
+  });
 });

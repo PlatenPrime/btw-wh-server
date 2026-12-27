@@ -31,6 +31,13 @@ describe("runExcelJobKind", () => {
     }
   });
 
+  it("builds skugrs-export even when catalog is empty", async () => {
+    const result = await runExcelJobKind("skugrs-export", {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fileName).toMatch(/^skugrs-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  });
+
   it("returns not found for selection with missing skus", async () => {
     const result = await runExcelJobKind("sku-selection-sales", {
       skuIds: ["64b0c0c0c0c0c0c0c0c0c0c0"],

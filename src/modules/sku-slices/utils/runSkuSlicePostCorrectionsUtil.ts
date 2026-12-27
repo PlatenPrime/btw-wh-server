@@ -5,6 +5,7 @@ import { enumerateReportingDates } from "../../sku-reporting/utils/skugrReportin
 import { toSliceDate } from "../../../utils/sliceDate.js";
 import type { PostSkuSlicePostCorrectionsInput } from "../controllers/post-sku-slice-post-corrections/schemas/postSkuSlicePostCorrectionsSchema.js";
 import { resolveSkuSliceRollupKonkNames } from "./resolveSkuSliceRollupKonkNames.js";
+import { isInactiveCompetitor } from "../../slices/config/inactiveCompetitors.js";
 import {
   packFlipReviewDatesForSliceDay,
   reviewPackFlipsUtil,
@@ -64,7 +65,14 @@ function resolveStepFlags(konkName: string | undefined, allRollupKonks: string[]
   if (!konkName) {
     return {
       packFlipKonks: packFlipAutoApplyKonks,
-      rollupKonks: allRollupKonks,
+      rollupKonks: allRollupKonks.filter((name) => !isInactiveCompetitor(name)),
+    };
+  }
+
+  if (isInactiveCompetitor(konkName)) {
+    return {
+      packFlipKonks: [],
+      rollupKonks: [],
     };
   }
 

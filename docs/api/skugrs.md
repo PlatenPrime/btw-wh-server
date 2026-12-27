@@ -42,7 +42,7 @@
 
 ### GET `/api/skugrs/id/:id`
 
-Одна товарная группа: **метаданные без поля `skus`** — в ответе только `_id`, `konkName`, `prodName`, `title`, `url`, `createdAt`, `updatedAt` (см. раздел «Формат Skugr в `data`» и примечание ниже).
+Одна товарная группа: **метаданные без поля `skus`** — в ответе только `_id`, `konkName`, `prodName`, `title`, `url`, `pageUrl`, `isSliced`, `createdAt`, `updatedAt` (см. раздел «Формат Skugr в `data`» и примечание ниже).
 
 **Доступ:** checkAuth + checkRoles(USER).
 
@@ -66,6 +66,7 @@
 - `prodName`: string (обязательно)
 - `title`: string (обязательно)
 - `url`: string (обязательно, валидный URL)
+- `pageUrl`: string (опционально, по умолчанию `""`) — пустая строка или валидный URL
 - `skus`: string[] (опционально, по умолчанию `[]`) — массив MongoDB ObjectId существующих SKU
 
 **Ответ 201:** `{ message, data: Skugr }`.
@@ -76,7 +77,7 @@
 
 ### POST `/api/skugrs/id/:id/fill-skus`
 
-**410** `API_TASKS_MIGRATED`, kind `skugrs.fill-skus`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId, maxPages? }`. Для air / balun / dojdevik при idle серверный crawl выключен: задача завершается `CLIENT_INGEST_REQUIRED`, состав групп — клиентский `fill-page`. Результат успешной серверной задачи содержит те же `stats`, что ответ `fill-page`, включая `updatedUrl` — сколько существующих Sku получили новый `url`.
+**410** `API_TASKS_MIGRATED`, kind `skugrs.fill-skus`. Запуск: [apitasks](apitasks.md). Params: `{ skugrId, maxPages? }`. Для air при idle серверный crawl выключен: задача завершается `CLIENT_INGEST_REQUIRED`, состав групп — клиентский `fill-page`. Inactive `balun` / `dojdevik` — `failed` (`error`: `Competitor is inactive: …`). Результат успешной серверной задачи содержит те же `stats`, что ответ `fill-page`, включая `updatedUrl` — сколько существующих Sku получили новый `url`.
 
 ---
 
@@ -158,7 +159,7 @@
 
 ### GET `/api/skugrs/client/:konkName/pending`
 
-Очередь товарных групп client-ingest (`air` | `balun` | `dojdevik`) с непустым `url`.
+Очередь товарных групп client-ingest (`air`) с непустым `url`. Inactive `balun` / `dojdevik` — 400.
 
 **Ответ 200:** как у Air pending (`items[]` с `skugrId`, `title`, `url`, `prodName`).
 
@@ -168,17 +169,11 @@
 
 ### POST `/api/skugrs/client/:konkName/id/:id/fill-page`
 
-Одна страница листинга. Air — тот же body, что у Air fill-page. Balun/Dojdevik — сервер парсит HTML.
-
-**Body Prom:**
-
-- `sourceUrl` (URL) — совпадает с `skugr.url`
-- `pageUrl` (URL) — та же группа или `.../page_N`
-- `html` (string) — `outerHTML` страницы листинга
+Одна страница листинга. Поддерживается только `air` (тот же body, что у Air fill-page). Inactive `balun` / `dojdevik` — 400.
 
 **Ответ 200:** `{ stats, nextPageUrl, productsOnPage }`. `nextPageUrl` — следующая страница той же группы после merge query группы, иначе `null`.
 
-**Ошибки:** 400 (`NOT_PROMUA`, `KONK_MISMATCH`, `URL_MISMATCH`, `PAGE_URL_MISMATCH`, валидация), 404, 422 (`PARSE_FAILED`), 401, 403.
+**Ошибки:** 400 (`KONK_MISMATCH`, `URL_MISMATCH`, `PAGE_URL_MISMATCH`, неподдерживаемый konk, валидация), 404, 422 (`PARSE_FAILED`), 401, 403.
 
 ---
 
@@ -210,6 +205,7 @@
 - `prodName?: string`
 - `title?: string`
 - `url?: string` (валидный URL)
+- `pageUrl?: string` — пустая строка (очистить) или валидный URL
 - `isSliced?: boolean`
 
 Пустой объект допустим: возвращается текущий документ без изменений.
@@ -305,11 +301,16 @@
 - `prodName`: string
 - `title`: string
 - `url`: string
+- `pageUrl`: string
 - `isSliced`: boolean
 - `skus`: string[] (ObjectId в виде строк)
 - `createdAt`, `updatedAt`: даты (ISO-строка в JSON)
 
 **`GET /api/skugrs/id/:id`:** те же поля, что в списке выше, **кроме** `skus` — поле в JSON **отсутствует** (не пустой массив).
+
+## Выгрузка списка групп
+
+Excel всех товарных групп: `POST /api/excel-jobs`, kind `skugrs-export`, params `{}`. См. [excel-jobs](excel-jobs.md).
 
 ## Отчёты и графики по составу группы (`skus`)
 

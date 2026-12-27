@@ -36,5 +36,20 @@ describe("getSkugrByIdUtil", () => {
     expect(result).not.toBeNull();
     expect(result!.title).toBe("Util group");
     expect(result).not.toHaveProperty("skus");
+    expect(result!.pageUrl).toBe("");
+  });
+
+  it("returns pageUrl from document", async () => {
+    const skugr = await Skugr.create({
+      konkName: "k1",
+      prodName: "p1",
+      title: "With page",
+      url: "https://k1.com/g-page",
+      pageUrl: "https://k1.com/page",
+      skus: [],
+    });
+
+    const result = await getSkugrByIdUtil(skugr._id.toString());
+    expect(result!.pageUrl).toBe("https://k1.com/page");
   });
 });

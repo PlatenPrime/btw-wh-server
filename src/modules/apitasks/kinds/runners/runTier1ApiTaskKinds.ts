@@ -35,6 +35,7 @@ import {
   type ApiTaskKindRunner,
 } from "../apiTaskRunTypes.js";
 import { fillSkugrsApiTaskParamsSchema } from "../apiTaskKindDefinitions.js";
+import { isInactiveCompetitorError } from "../../../slices/utils/inactiveCompetitorError.js";
 
 export const runSkuSlicesFillHolesRun: ApiTaskKindRunner = async (params, options) => {
   const parsed = postSkuSliceFillHolesSchema.safeParse(params);
@@ -148,12 +149,19 @@ export const runSkuSlicesPatchByDate: ApiTaskKindRunner = async (params, options
     | Awaited<ReturnType<typeof patchSkuSliceByDateRangeUtil>>
     | Awaited<ReturnType<typeof patchSkuSliceByDatePeriodsUtil>>;
 
-  if (isPatchSkuSlicePeriodsInput(parsed.data)) {
-    result = await patchSkuSliceByDatePeriodsUtil(parsed.data, runOptions);
-  } else if (isPatchSkuSliceRangeInput(parsed.data)) {
-    result = await patchSkuSliceByDateRangeUtil(parsed.data, runOptions);
-  } else {
-    result = await patchSkuSliceByDateUtil(parsed.data, runOptions);
+  try {
+    if (isPatchSkuSlicePeriodsInput(parsed.data)) {
+      result = await patchSkuSliceByDatePeriodsUtil(parsed.data, runOptions);
+    } else if (isPatchSkuSliceRangeInput(parsed.data)) {
+      result = await patchSkuSliceByDateRangeUtil(parsed.data, runOptions);
+    } else {
+      result = await patchSkuSliceByDateUtil(parsed.data, runOptions);
+    }
+  } catch (error) {
+    if (isInactiveCompetitorError(error)) {
+      return failApiTaskRun(error.message);
+    }
+    throw error;
   }
 
   if (!result) {
@@ -191,10 +199,18 @@ export const runSkuSlicesPackFlipCorrect: ApiTaskKindRunner = async (params, opt
     return failApiTaskRun("Invalid params for sku-slices.pack-flip.correct");
   }
   throwIfAborted(options?.signal);
-  const result = await correctSkuPackFlipUtil(parsed.data, {
-    onProgress: options?.onProgress,
-    signal: options?.signal,
-  });
+  let result;
+  try {
+    result = await correctSkuPackFlipUtil(parsed.data, {
+      onProgress: options?.onProgress,
+      signal: options?.signal,
+    });
+  } catch (error) {
+    if (isInactiveCompetitorError(error)) {
+      return failApiTaskRun(error.message);
+    }
+    throw error;
+  }
   if (!result.ok) {
     return failApiTaskRun(result.message);
   }
@@ -220,10 +236,18 @@ export const runSkuSlicesSkugrRunToday: ApiTaskKindRunner = async (params, optio
     return failApiTaskRun("Invalid params for sku-slices.skugr-run-today");
   }
   throwIfAborted(options?.signal);
-  const result = await runSkuSliceForSkugrTodayUtil(parsed.data, {
-    onProgress: options?.onProgress,
-    signal: options?.signal,
-  });
+  let result;
+  try {
+    result = await runSkuSliceForSkugrTodayUtil(parsed.data, {
+      onProgress: options?.onProgress,
+      signal: options?.signal,
+    });
+  } catch (error) {
+    if (isInactiveCompetitorError(error)) {
+      return failApiTaskRun(error.message);
+    }
+    throw error;
+  }
   if (!result) {
     return failApiTaskRun("Skugr not found");
   }
@@ -321,6 +345,9 @@ export const runSkugrsFillSkus: ApiTaskKindRunner = async (params, options) => {
       stats: result.stats,
     });
   } catch (error: unknown) {
+    if (isInactiveCompetitorError(error)) {
+      return failApiTaskRun(error.message);
+    }
     if (error instanceof ServerSkugrFillDisabledError) {
       return failApiTaskRun(error.message);
     }

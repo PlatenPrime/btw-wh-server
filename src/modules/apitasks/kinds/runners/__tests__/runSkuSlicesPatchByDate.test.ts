@@ -27,6 +27,7 @@ import { patchSkuSliceByDatePeriodsUtil } from "../../../../sku-slices/controlle
 import { patchSkuSliceByDateRangeUtil } from "../../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateRangeUtil.js";
 import { patchSkuSliceByDateUtil } from "../../../../sku-slices/controllers/patch-sku-slice-by-date/utils/patchSkuSliceByDateUtil.js";
 import { ApiTaskAbortedError } from "../../apiTaskRunTypes.js";
+import { InactiveCompetitorError } from "../../../../slices/utils/inactiveCompetitorError.js";
 import { runSkuSlicesPatchByDate } from "../runTier1ApiTaskKinds.js";
 
 const SKU_ID = "507f1f77bcf86cd799439011";
@@ -154,6 +155,15 @@ describe("runSkuSlicesPatchByDate", () => {
     if (!result.ok) {
       expect(result.error).toBe("Sku not found or sku has no productId");
     }
+  });
+
+  it("fails when util rejects inactive competitor", async () => {
+    vi.mocked(patchSkuSliceByDateUtil).mockRejectedValue(new InactiveCompetitorError("balun"));
+    const result = await runSkuSlicesPatchByDate(
+      { skuId: SKU_ID, date: "2026-09-20", stock: 3, price: 110 },
+      {},
+    );
+    expect(result).toEqual({ ok: false, error: "Competitor is inactive: balun" });
   });
 
   it("propagates abort before util", async () => {

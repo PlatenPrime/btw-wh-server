@@ -15,12 +15,19 @@ import { resolveSkuSliceRollupKonkNames } from "../resolveSkuSliceRollupKonkName
 describe("resolveSkuSliceRollupKonkNames", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getExcludedCompetitorSet).mockReturnValue(new Set(["yumi"]));
+    vi.mocked(getExcludedCompetitorSet).mockReturnValue(new Set(["yumi", "balun", "dojdevik"]));
   });
 
   it("dedupes and excludes skuSlices competitors", async () => {
-    vi.mocked(Sku.distinct).mockResolvedValue(["air", " Air ", "balun", "yumi", ""] as never);
+    vi.mocked(Sku.distinct).mockResolvedValue([
+      "air",
+      " Air ",
+      "balun",
+      "dojdevik",
+      "yumi",
+      "",
+    ] as never);
 
-    await expect(resolveSkuSliceRollupKonkNames()).resolves.toEqual(["air", "balun"]);
+    await expect(resolveSkuSliceRollupKonkNames()).resolves.toEqual(["air"]);
   });
 });

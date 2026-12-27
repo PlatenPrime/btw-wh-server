@@ -4,12 +4,8 @@ import { postClientFillPageController } from "../postClientFillPageController.js
 vi.mock("../../post-air-client-fill-page/postAirClientFillPageController.js", () => ({
   postAirClientFillPageController: vi.fn(),
 }));
-vi.mock("../../post-promua-client-fill-page/postPromUaClientFillPageController.js", () => ({
-  postPromUaClientFillPageController: vi.fn(),
-}));
 
 import { postAirClientFillPageController } from "../../post-air-client-fill-page/postAirClientFillPageController.js";
-import { postPromUaClientFillPageController } from "../../post-promua-client-fill-page/postPromUaClientFillPageController.js";
 
 describe("postClientFillPageController", () => {
   beforeEach(() => {
@@ -21,14 +17,14 @@ describe("postClientFillPageController", () => {
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
     await postClientFillPageController(req, res as never);
     expect(postAirClientFillPageController).toHaveBeenCalledWith(req, res);
-    expect(postPromUaClientFillPageController).not.toHaveBeenCalled();
   });
 
-  it("dispatches balun to Prom fill controller", async () => {
+  it("400 for inactive balun", async () => {
     const req = { params: { konkName: "Balun" } } as never;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
     await postClientFillPageController(req, res as never);
-    expect(postPromUaClientFillPageController).toHaveBeenCalledWith(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(postAirClientFillPageController).not.toHaveBeenCalled();
   });
 
   it("400 for unsupported konk", async () => {
@@ -37,6 +33,5 @@ describe("postClientFillPageController", () => {
     await postClientFillPageController(req, res as never);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(postAirClientFillPageController).not.toHaveBeenCalled();
-    expect(postPromUaClientFillPageController).not.toHaveBeenCalled();
   });
 });

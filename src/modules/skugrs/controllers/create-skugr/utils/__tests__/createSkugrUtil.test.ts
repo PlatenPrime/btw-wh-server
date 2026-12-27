@@ -15,11 +15,26 @@ describe("createSkugrUtil", () => {
       prodName: "p1",
       title: "G",
       url: "https://k1.com/g",
+      pageUrl: "",
       skus: [],
     });
 
     expect(doc.title).toBe("G");
     expect(doc.skus).toHaveLength(0);
+    expect(doc.pageUrl).toBe("");
+  });
+
+  it("saves pageUrl", async () => {
+    const doc = await createSkugrUtil({
+      konkName: "k1",
+      prodName: "p1",
+      title: "G",
+      url: "https://k1.com/g-page",
+      pageUrl: "https://k1.com/page",
+      skus: [],
+    });
+
+    expect(doc.pageUrl).toBe("https://k1.com/page");
   });
 
   it("deduplicates sku ids", async () => {
@@ -37,6 +52,7 @@ describe("createSkugrUtil", () => {
       prodName: "p1",
       title: "G",
       url: "https://k1.com/g2",
+      pageUrl: "",
       skus: [id, id],
     });
 
@@ -52,6 +68,7 @@ describe("createSkugrUtil", () => {
         prodName: "p1",
         title: "G",
         url: "https://k1.com/g3",
+        pageUrl: "",
         skus: [fakeId],
       }),
     ).rejects.toBeInstanceOf(InvalidSkuReferencesError);

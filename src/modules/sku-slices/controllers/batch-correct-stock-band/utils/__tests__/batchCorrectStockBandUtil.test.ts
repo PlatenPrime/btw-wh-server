@@ -4,11 +4,11 @@ import { batchCorrectStockBandUtil } from "../batchCorrectStockBandUtil.js";
 
 vi.mock("../../../../utils/correctManualBandSpikesForRangeUtil.js", () => ({
   correctManualBandSpikesForRangeUtil: vi.fn(async () => ({
-    konkName: "balun",
+    konkName: "svbum",
     apply: true,
     window: { dateFrom: "2026-10-26", dateTo: "2026-11-08" },
     band: { min: 9500, max: 10500, normalMax: 500 },
-    patched: [{ productId: "balun-1", date: "2026-10-27", from: 10000, to: 120 }],
+    patched: [{ productId: "svbum-1", date: "2026-10-27", from: 10000, to: 120 }],
     skipped: [],
   })),
 }));
@@ -23,7 +23,7 @@ describe("batchCorrectStockBandUtil", () => {
 
   it("loads band and applies correction with normalMax", async () => {
     const band = await SkuStockBand.create({
-      konk: { name: "balun", title: "BALUN" },
+      konk: { name: "svbum", title: "SVBUM" },
       stockMin: 9500,
       stockMax: 10500,
       normalMax: 500,
@@ -37,7 +37,7 @@ describe("batchCorrectStockBandUtil", () => {
         bandId: String(band._id),
         dateFrom,
         dateTo,
-        productIds: ["balun-1"],
+        productIds: ["svbum-1"],
       },
       { onProgress },
     );
@@ -47,13 +47,13 @@ describe("batchCorrectStockBandUtil", () => {
     expect(result.bandId).toBe(String(band._id));
     expect(result.result.patched).toHaveLength(1);
     expect(correctManualBandSpikesForRangeUtil).toHaveBeenCalledWith({
-      konkName: "balun",
+      konkName: "svbum",
       stockMin: 9500,
       stockMax: 10500,
       normalMax: 500,
       dateFrom,
       dateTo,
-      productIds: ["balun-1"],
+      productIds: ["svbum-1"],
       apply: true,
       signal: undefined,
       onProgress,
@@ -65,12 +65,31 @@ describe("batchCorrectStockBandUtil", () => {
       bandId: "507f1f77bcf86cd799439011",
       dateFrom: new Date("2026-10-26T00:00:00.000Z"),
       dateTo: new Date("2026-11-08T00:00:00.000Z"),
-      productIds: ["balun-1"],
+      productIds: ["svbum-1"],
     });
     expect(result).toEqual({
       ok: false,
       code: "BAND_NOT_FOUND",
       message: "Sku stock band not found",
     });
+  });
+
+  it("rejects inactive competitor band", async () => {
+    const band = await SkuStockBand.create({
+      konk: { name: "balun", title: "Balun" },
+      stockMin: 9500,
+      stockMax: 10500,
+      normalMax: 500,
+    });
+
+    const result = await batchCorrectStockBandUtil({
+      bandId: String(band._id),
+      dateFrom: new Date("2026-10-26T00:00:00.000Z"),
+      dateTo: new Date("2026-11-08T00:00:00.000Z"),
+      productIds: ["balun-1"],
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "INACTIVE_COMPETITOR" });
+    expect(correctManualBandSpikesForRangeUtil).not.toHaveBeenCalled();
   });
 });

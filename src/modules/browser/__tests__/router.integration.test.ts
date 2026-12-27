@@ -53,6 +53,24 @@ describe("Browser router integration", () => {
     });
   });
 
+  describe("GET /api/browser/balun/stock", () => {
+    it("404 because the route is gone", async () => {
+      await request(app)
+        .get("/api/browser/balun/stock")
+        .query({ link: "https://balun.com.ua/p1" })
+        .expect(404);
+    });
+  });
+
+  describe("GET /api/browser/dojdevik/stock", () => {
+    it("404 because the route is gone", async () => {
+      await request(app)
+        .get("/api/browser/dojdevik/stock")
+        .query({ link: "https://dojdevik.com.ua/p1" })
+        .expect(404);
+    });
+  });
+
   describe("GET /api/browser/sharik/stock/:artikul", () => {
     it("404 when product not found", async () => {
       vi.mocked(getSharikStockData).mockResolvedValue(null);
