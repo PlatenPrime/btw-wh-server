@@ -1,7 +1,5 @@
 import * as cheerio from "cheerio";
 import type { BrowserCheerio, BrowserCheerioAPI } from "../../../utils/cheerioTypes.js";
-import { toMoney } from "../../../utils/to-money/toMoney.js";
-import { extractPartymallPackCount } from "../partymall-pack-count/extractPartymallPackCount.js";
 import type { PartymallProductInfo } from "../partymall-product-types/partymallProductInfo.js";
 import { PARTYMALL_NEGATIVE_OUTCOME } from "../partymall-product-types/partymallProductInfo.js";
 
@@ -91,8 +89,8 @@ function parseStock($product: BrowserCheerio): number | null {
 }
 
 /**
- * Парсит HTML карточки partymall.ua: цена за штуку и остаток в штуках.
- * Pack attr делит цену и умножает stock. Wholesale tiers игнорируются.
+ * Парсит HTML карточки partymall.ua: витринные остаток (пачки) и цена пачки.
+ * Pack attr не применяется. Wholesale tiers игнорируются.
  */
 export function parsePartymallProductHtml(html: string): PartymallProductInfo {
   if (!html || typeof html !== "string") {
@@ -115,17 +113,12 @@ export function parsePartymallProductHtml(html: string): PartymallProductInfo {
     return PARTYMALL_NEGATIVE_OUTCOME;
   }
 
-  const packagePrice = parsePriceText(
+  const price = parsePriceText(
     $product.find(".ds-product-main-price .ds-price-new").first().text(),
   );
-  if (packagePrice === null) {
+  if (price === null) {
     return PARTYMALL_NEGATIVE_OUTCOME;
   }
 
-  const packCount = extractPartymallPackCount($);
-  const factor = packCount !== null && packCount > 0 ? packCount : 1;
-  const price = toMoney(packagePrice / factor);
-  const pieceStock = stock * factor;
-
-  return withMeta({ stock: pieceStock, price }, title, artikul);
+  return withMeta({ stock, price }, title, artikul);
 }

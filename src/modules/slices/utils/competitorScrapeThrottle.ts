@@ -19,6 +19,15 @@ export function getGroupPagesPageDelayMs(konkName: string): number {
   return jitterMs(range.minMs, range.maxMs);
 }
 
+export function resolveGroupSlicePageJitter(konkName: string): JitterRange {
+  return resolveScrapeRequestJitter(konkName, "groupSlicePage");
+}
+
+export function getGroupSlicePageDelayMs(konkName: string): number {
+  const range = resolveGroupSlicePageJitter(konkName);
+  return jitterMs(range.minMs, range.maxMs);
+}
+
 export function resolveInterUnitJitter(
   konkName: string,
   runKind: ScrapeRunKind = "groupPagesFill",

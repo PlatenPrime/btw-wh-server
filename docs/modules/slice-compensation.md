@@ -8,9 +8,9 @@
 
 ## Когда позиция считается недостоверной
 
-| Источник          | Критерий                            | Stock getter                   | Обновление                   |
-| ----------------- | ----------------------------------- | ------------------------------ | ---------------------------- |
-| **SkuSliceMonth** | invalid stock/price по правилам SKU | `getSkuStockDataUtil` по `_id` | если ответ не полный `-1/-1` |
+| Источник          | Критерий                            | Опрос                                                                                  | Обновление                   |
+| ----------------- | ----------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------- |
+| **SkuSliceMonth** | invalid stock/price по правилам SKU | sku-konk: `getSkuStockDataUtil`; group-konk: листинг групп, leftover — страница товара | если ответ не полный `-1/-1` |
 
 Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 12:00 и ручной POST по этим `konkName` дают пустую очередь). Balun и dojdevik в primary sku-cron тоже не входят. Air в primary cron остаётся: при idle он пишет `-1/-1`, клиент дозаполняет.
 
@@ -26,13 +26,14 @@ SKU: upsert дня в `SkuSliceMonth.days.YYYY-MM-DD` — без перезап�
 
 ## Параллелизм
 
-В cron-tick и ручном запуске обрабатывается только SKU-ветка. Внутри run позиции обрабатываются **последовательно**. Пауза — jitter следующего item (air дольше дефолта). Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 12:00, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
+В cron-tick и ручном запуске sku-konk идут очередью SKU, group-konk — переобходом групп конкурента, где есть invalid productId дня (не только sliced). После листинга тот же fill, что у ночного group-среза. Invalid SKU, которых нет на переобойдённых листингах, добираются страницей товара и пишутся только если ответ не полный `-1/-1`. Листинг группы ретраится трижды; неоткрывшиеся группы после прогона уходят в Telegram отдельным сообщением (konk, количество, список). Сбой TG не валит компенсацию. Внутри run обход **последовательный**. Пауза sku — jitter следующего item (air дольше дефолта); group listing — `groupSlicePage` между страницами и между группами; leftover product page — паузы sku-среза. Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 12:00, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
 
 ## Ключевые файлы
 
 - [`cron/startCompensatingSlicesCron.ts`](../../src/modules/slice-compensation/cron/startCompensatingSlicesCron.ts);
 - [`utils/runCompensatingSkuSlices.ts`](../../src/modules/slice-compensation/utils/runCompensatingSkuSlices.ts);
-- [`utils/runCompensatingSlicesForKonk.ts`](../../src/modules/slice-compensation/utils/runCompensatingSlicesForKonk.ts).
+- [`utils/runCompensatingSlicesForKonk.ts`](../../src/modules/slice-compensation/utils/runCompensatingSlicesForKonk.ts);
+- [`utils/runCompensatingGroupSliceForKonk.ts`](../../src/modules/slice-compensation/utils/runCompensatingGroupSliceForKonk.ts).
 
 ## Cron
 

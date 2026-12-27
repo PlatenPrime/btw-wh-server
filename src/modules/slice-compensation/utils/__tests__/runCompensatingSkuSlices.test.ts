@@ -42,6 +42,9 @@ vi.mock("../../../../logging/logModuleError.js", () => ({
 vi.mock("../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js", () => ({
   afterSkuSliceStockMutation: vi.fn().mockResolvedValue({}),
 }));
+vi.mock("../runCompensatingGroupSliceForKonk.js", () => ({
+  runCompensatingGroupSliceForKonk: vi.fn(),
+}));
 
 import { Sku } from "../../../skus/models/Sku.js";
 import {
@@ -54,6 +57,7 @@ import { getCompensationExcludedCompetitorSet } from "../../../slices/config/exc
 import { runCompensatingSkuSlices } from "../runCompensatingSkuSlices.js";
 import { PromUaRateLimitedError } from "../../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 import { afterSkuSliceStockMutation } from "../../../sku-reporting/utils/materializeSkuSliceSalesUtil.js";
+import { runCompensatingGroupSliceForKonk } from "../runCompensatingGroupSliceForKonk.js";
 
 describe("runCompensatingSkuSlices", () => {
   const sliceDate = new Date("2025-03-01T00:00:00.000Z");
@@ -241,5 +245,42 @@ describe("runCompensatingSkuSlices", () => {
     expect(upsertDayPoint).toHaveBeenCalledTimes(1);
     expect(getSkuStockDataUtil).toHaveBeenCalledTimes(2);
     expect(afterSkuSliceStockMutation).toHaveBeenCalled();
+  });
+
+  it("routes partymall invalid keys to group listing compensation", async () => {
+    vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([{ konkName: "partymall" }]),
+      }),
+    } as never);
+    mockDayMap({ "partymall-1064": { stock: -1, price: -1 } });
+    vi.mocked(runCompensatingGroupSliceForKonk).mockResolvedValue({
+      refetched: 1,
+      updated: 1,
+      updatedProductIds: ["partymall-1064"],
+      failedGroups: [{ skugrId: "g1", url: "https://partymall.ua/g1" }],
+    });
+
+    const r = await runCompensatingSkuSlices(sliceDate);
+
+    expect(getSkuStockDataUtil).not.toHaveBeenCalled();
+    expect(runCompensatingGroupSliceForKonk).toHaveBeenCalledWith(
+      expect.objectContaining({
+        konkName: "partymall",
+        invalidProductIds: ["partymall-1064"],
+      }),
+    );
+    expect(r).toEqual({
+      refetched: 1,
+      updated: 1,
+      failedGroupsByKonk: {
+        partymall: [{ skugrId: "g1", url: "https://partymall.ua/g1" }],
+      },
+    });
+    expect(afterSkuSliceStockMutation).toHaveBeenCalledWith({
+      konkName: "partymall",
+      dayD: sliceDate,
+      productIds: ["partymall-1064"],
+    });
   });
 });

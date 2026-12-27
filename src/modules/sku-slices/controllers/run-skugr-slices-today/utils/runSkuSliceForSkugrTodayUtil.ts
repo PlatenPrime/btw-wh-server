@@ -16,6 +16,8 @@ import { afterSkuSliceStockMutation } from "../../../../sku-reporting/utils/mate
 import { ensureSkuSliceDayMeta } from "../../../utils/skuSliceDayMetaStore.js";
 import { upsertDayPoint } from "../../../utils/skuSliceMonthStore.js";
 import { throwIfInactiveCompetitor } from "../../../../slices/utils/inactiveCompetitorError.js";
+import { isGroupSliceKonk } from "../../../../slices/config/sliceKindByKonk.js";
+import { runGroupSkuSliceForSkugrTodayUtil } from "../../../utils/runGroupSkuSliceForSkugrTodayUtil.js";
 
 export type RunSkuSliceForSkugrTodayResult = {
   skugrId: string;
@@ -81,7 +83,7 @@ export async function runSkuSliceForSkugrTodayUtil(
   options?: RunSkuSliceForSkugrTodayOptions,
 ): Promise<RunSkuSliceForSkugrTodayResult | null> {
   throwIfAborted(options?.signal);
-  const skugr = await Skugr.findById(input.skugrId).select("konkName skus").lean();
+  const skugr = await Skugr.findById(input.skugrId).select("konkName skus url").lean();
   if (!skugr) return null;
 
   const konkName = skugr.konkName;
@@ -96,7 +98,7 @@ export async function runSkuSliceForSkugrTodayUtil(
           _id: { $in: skuIds },
           konkName,
         })
-          .select("_id productId")
+          .select("_id productId url")
           .lean();
 
   await ensureSkuSliceDayMeta(konkName, sliceDate);
@@ -109,6 +111,40 @@ export async function runSkuSliceForSkugrTodayUtil(
   const log = createLogger({ module: "sku-slices", konkName });
   const progressTotal = Math.max(withPid.length, 1);
   options?.onProgress?.(0, progressTotal, "Starting skugr slice scrape");
+
+  if (isGroupSliceKonk(konkName)) {
+    await runGroupSkuSliceForSkugrTodayUtil({
+      konkName,
+      sliceDate,
+      skugrId: input.skugrId,
+      groupUrl: typeof skugr.url === "string" ? skugr.url : "",
+      withPid,
+      counters,
+      signal: options?.signal,
+      onProgress: options?.onProgress,
+    });
+    await afterSkuSliceStockMutation({
+      konkName,
+      dayD: sliceDate,
+    });
+    const refreshedGroup = await Skugr.findById(input.skugrId).select("skus").lean();
+    const refreshedIds = [...new Set((refreshedGroup?.skus ?? []).map((id) => id.toString()))];
+    const refreshed =
+      refreshedIds.length === 0
+        ? []
+        : await Sku.find({ konkName, _id: { $in: refreshedIds } })
+            .select("_id")
+            .lean();
+    return {
+      skugrId: input.skugrId,
+      konkName,
+      sliceDate,
+      total: refreshed.length,
+      count: counters.count,
+      invalid: counters.invalid,
+      errors: counters.errors,
+    };
+  }
 
   for (let i = 0; i < withPid.length; i++) {
     throwIfAborted(options?.signal);

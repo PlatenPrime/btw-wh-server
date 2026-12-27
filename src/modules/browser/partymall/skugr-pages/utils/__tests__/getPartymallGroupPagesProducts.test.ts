@@ -100,12 +100,16 @@ describe("getPartymallGroupPagesProducts", () => {
         title: "First & one",
         url: "https://partymall.ua/item-a",
         imageUrl: "https://partymall.ua/img/a.webp",
+        stock: -1,
+        price: -1,
       },
       {
         productId: "5014",
         title: "Second",
         url: "https://partymall.ua/item-b",
         imageUrl: "https://partymall.ua/img/b.webp",
+        stock: -1,
+        price: -1,
       },
     ]);
   });

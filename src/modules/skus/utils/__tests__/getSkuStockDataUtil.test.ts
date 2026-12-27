@@ -145,7 +145,7 @@ describe("getSkuStockDataUtil", () => {
   });
 
   it("calls getPartymallStockData for partymall", async () => {
-    mockGetPartymallStockData.mockResolvedValue({ stock: 23, price: 1.7 });
+    mockGetPartymallStockData.mockResolvedValue({ stock: 23, price: 170.04 });
 
     const sku = await Sku.create({
       konkName: "partymall",
@@ -160,6 +160,6 @@ describe("getSkuStockDataUtil", () => {
     expect(mockGetPartymallStockData).toHaveBeenCalledWith(
       "https://partymall.ua/vozdushnyje-shary-pastjel-bjelyj-10-25-sm-gemar",
     );
-    expect(result).toEqual({ stock: 23, price: 1.7 });
+    expect(result).toEqual({ stock: 23, price: 170.04 });
   });
 });

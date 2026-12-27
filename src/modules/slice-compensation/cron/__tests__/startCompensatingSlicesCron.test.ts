@@ -14,6 +14,9 @@ vi.mock("../../../../cron/analytics-notifications/sendCronAnalyticsReport.js", (
 vi.mock("../../../../cron/analytics-notifications/formatCompensatingSlicesReport.js", () => ({
   formatCompensatingSlicesReport: vi.fn(() => "compensating report"),
 }));
+vi.mock("../../../sku-slices/utils/notifyFailedGroupSliceGroups.js", () => ({
+  notifyFailedGroupSliceGroups: vi.fn(),
+}));
 
 const mockLogger = vi.hoisted(() => ({
   info: vi.fn(),
@@ -35,6 +38,7 @@ import {
   clearCompensatingRunsForTests,
   tryAcquireCompensatingProcessRun,
 } from "../../utils/compensatingRunStatus.js";
+import { notifyFailedGroupSliceGroups } from "../../../sku-slices/utils/notifyFailedGroupSliceGroups.js";
 
 describe("startCompensatingSlicesCron", () => {
   const cronCallbacks: Array<() => Promise<void>> = [];
@@ -57,6 +61,7 @@ describe("startCompensatingSlicesCron", () => {
       updated: 1,
     });
     vi.mocked(sendCronAnalyticsReport).mockResolvedValue(undefined);
+    vi.mocked(notifyFailedGroupSliceGroups).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -102,6 +107,24 @@ describe("startCompensatingSlicesCron", () => {
       expect.objectContaining({ pass: "12:00" }),
     );
     expect(sendCronAnalyticsReport).toHaveBeenCalledWith("compensating report");
+    expect(notifyFailedGroupSliceGroups).not.toHaveBeenCalled();
+  });
+
+  it("notifies telegram for failed compensation group listings", async () => {
+    vi.mocked(runCompensatingSkuSlices).mockResolvedValue({
+      refetched: 1,
+      updated: 0,
+      failedGroupsByKonk: {
+        partymall: [{ skugrId: "g1", url: "https://partymall.ua/g1" }],
+      },
+    });
+    startCompensatingSlicesCron();
+    await cronCallbacks[0]!();
+    expect(notifyFailedGroupSliceGroups).toHaveBeenCalledWith({
+      konkName: "partymall",
+      failedGroups: [{ skugrId: "g1", url: "https://partymall.ua/g1" }],
+      context: "compensation",
+    });
   });
 
   it("skips tick when previous compensation run is still active", async () => {

@@ -72,7 +72,7 @@
 
 **Запрос:** query `link` — полный URL страницы товара на сайте partymall.ua.
 
-**Ответ 200:** `{ message: string, data: { stock: number, price: number, title?: string, artikul?: string } }`.
+**Ответ 200:** `{ message: string, data: { stock: number, price: number, title?: string, artikul?: string } }`. `stock` — витринное число упаковок, `price` — цена упаковки.
 
 **Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`).
 

@@ -15,6 +15,7 @@
 | [`config/clientIngestKonks.ts`](../../src/modules/slices/config/clientIngestKonks.ts)               | Konks client-ingest срезов и fill: только `air`                                          |
 | [`config/sliceRotationByKonk.ts`](../../src/modules/slices/config/sliceRotationByKonk.ts)           | Per-konk цикл среза (rotation): сколько дней и какой bucket сегодня                      |
 | [`config/competitorScrapeProfiles.ts`](../../src/modules/slices/config/competitorScrapeProfiles.ts) | Throttle-профили скрапинга по konk и типу run                                            |
+| [`config/sliceKindByKonk.ts`](../../src/modules/slices/config/sliceKindByKonk.ts)                   | Вид среза: sku (страница товара) или group (листинг групп). Сейчас group — `partymall`   |
 | [`config/promUaCompanySiteKonks.ts`](../../src/modules/slices/config/promUaCompanySiteKonks.ts)     | Идентификатор платформы Prom company site (`balun`, `dojdevik`); write-пути их не гоняют |
 | [`utils/delayAfterSkuFetch.ts`](../../src/modules/slices/utils/delayAfterSkuFetch.ts)               | Пауза после SKU: skuSlice jitter из scrape-профилей                                      |
 | [`utils/inactiveCompetitorError.ts`](../../src/modules/slices/utils/inactiveCompetitorError.ts)     | `InactiveCompetitorError` / `INACTIVE_COMPETITOR` для write-путей                        |
@@ -41,6 +42,10 @@ Yumi остаётся слабым исключением: live/fill/invalid у 
 Отдельно `compensationExcludedCompetitors` + `getCompensationExcludedCompetitorSet` — union с cron-списком **только для компенсации**. Compensation-only сейчас `air` (серверный idle, хвост через client-ingest). Balun и dojdevik попадают в union через primary list.
 
 Имена нормализуются через `normalizeCompetitorName` (trim + lowercase). Primary cron смотрит только `excludedCompetitors`; compensation — union. Write-пути inactive проверяют `isInactiveCompetitor`.
+
+### Вид среза sku / group
+
+`sliceKindByKonk` разделяет конкурентов: sku-срез открывает страницу каждого sliced SKU, group-срез обходит листинги товарных групп и берёт цену/остаток с карточек. Новый group-konk — строка в карте плюс listing-парсер stock/price, без ветвления в cron. Для group-среза отдельный throttle `groupSlicePage`: пауза между страницами группы и между группами длиннее fill. Второй круг group-среза (SKU не с листингов) идёт страницами товара с паузами sku-среза.
 
 ### Контракт `-1`
 

@@ -97,7 +97,9 @@ describe("fetchGroupProductsByKonkName", () => {
   });
 
   it("dispatches to partymall fetcher", async () => {
-    vi.mocked(getPartymallGroupPagesProducts).mockResolvedValue([sampleRow]);
+    vi.mocked(getPartymallGroupPagesProducts).mockResolvedValue([
+      { ...sampleRow, stock: 4, price: 171.6 },
+    ]);
 
     const result = await fetchGroupProductsByKonkName("PartyMall", {
       groupUrl:

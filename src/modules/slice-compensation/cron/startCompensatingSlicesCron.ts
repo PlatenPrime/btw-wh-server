@@ -9,6 +9,7 @@ import {
   tryAcquireCompensatingProcessRun,
 } from "../utils/compensatingRunStatus.js";
 import { runCompensatingSkuSlices } from "../utils/runCompensatingSkuSlices.js";
+import { notifyFailedGroupSliceGroups } from "../../sku-slices/utils/notifyFailedGroupSliceGroups.js";
 
 const log = createLogger({ module: "slice-compensation", job: "cron" });
 
@@ -32,6 +33,15 @@ async function runCompensatingCronPass(pass: CompensatingCronPass): Promise<void
         pass,
       }),
     );
+    if (sku.failedGroupsByKonk) {
+      for (const [konkName, failedGroups] of Object.entries(sku.failedGroupsByKonk)) {
+        await notifyFailedGroupSliceGroups({
+          konkName,
+          failedGroups,
+          context: "compensation",
+        });
+      }
+    }
   } catch (error) {
     log.error({ err: error, pass }, "compensating slices cron failed");
     await sendCronAnalyticsReport(formatCronErrorReport(`Compensating slices (${pass})`, error));

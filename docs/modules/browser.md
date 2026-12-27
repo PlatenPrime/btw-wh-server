@@ -26,12 +26,12 @@
 
 ## Связи между модулями
 
-- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect, svbum, partymall). При idle Air сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML. Balun и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/balun/dojdevik выключена.
+- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect, svbum) страницами товаров. Partymall live остаётся страницей товара; ночной и компенсирующий срез partymall идут листингом товарных групп. При idle Air сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML. Balun и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/balun/dojdevik выключена.
 - **analogs / analog-slices:** удалены из продукта (2026-11-07).
 - **btrade-slices / arts / dels / defs:** остатки sharik через bulk `product_rests` (`actualQuantity` для live, `sliceQuantity` для daily btrade-slice).
 - **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` с сервера не ходит — client-ingest. Balun/dojdevik listing не вызывается.
 - **grabo-skus:** полный обход каталога производителя Grabo (sitemap → категории → карточки) через `browser/grabo`.
-- **slice-compensation:** повторный опрос через stock-утилиты SKU; air, balun и dojdevik из compensation исключены.
+- **slice-compensation:** sku-konk — повторный опрос через stock-утилиты SKU; group-konk (сейчас partymall) — переобход листингов групп с invalid точками. Air, balun и dojdevik из compensation исключены.
 
 ## Концепции и принятые решения
 
@@ -77,9 +77,9 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 ### Partymall: OpenCart / oct_deals (partymall.ua)
 
-Источник стока — HTML главной карточки (`#product`). Цена витрины — `.ds-product-main-price .ds-price-new` (базовая/акционная; оптовые ступени `.product-discount-line` игнорируются). Остаток на витрине — число упаковок из `.ds-product-main-stock` (включая `0` при OOS). Фасовка только из характеристики «Кількість в упаковці»: делит цену на pack и умножает stock (`packs × pack` → штуки, `packagePrice / pack` → цена за штуку); без атрибута pack не угадывается из title. Artikul — `#product-model-*` (не SEO `код:` из `<title>`).
+Источник стока live — HTML главной карточки (`#product`). Цена витрины — `.ds-product-main-price .ds-price-new` (базовая/акционная; оптовые ступени `.product-discount-line` игнорируются). Остаток на витрине — число упаковок из `.ds-product-main-stock` (включая `0` при OOS). Кратность «Кількість в упаковці» больше не делит цену и не умножает остаток: live и срезы хранят сырые витринные пачки и цену пачки. Artikul — `#product-model-*` (не SEO `код:` из `<title>`). Характеристика pack читается только скриптом пересчёта старой истории.
 
-`getPartymallStockData` и обход групп — `fetchPageHtml` с `konkName: "partymall"`. Листинг: `.ds-category-products .ds-module-item[data-pid]` (кроме `0000`), пагинация `rel=next`, `ocf` мержится с первой страницы; страница с `.error-404-wrapper` — пустой набор / stop.
+`getPartymallStockData` и обход групп — `fetchPageHtml` с `konkName: "partymall"`. Листинг fill: `.ds-category-products .ds-module-item[data-pid]` (кроме `0000`), identity-поля. Листинг group-среза дополнительно берёт `.ds-module-price .ds-price-new` и `.ds-module-stock` (`Немає в наявності` → остаток `0`). Пагинация `rel=next`, `ocf` мержится с первой страницы; страница с `.error-404-wrapper` — пустой набор / stop.
 
 ### Multi-transport (`http` | `impit` | `playwright`)
 
@@ -105,27 +105,27 @@ Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/
 
 #### `browser/utils/`
 
-| Утилита                      | Путь                                          | Когда брать                                                    |
-| ---------------------------- | --------------------------------------------- | -------------------------------------------------------------- |
-| `toMoney`                    | `utils/to-money/`                             | Округление цены до 2 знаков (pack→piece и любые денежные поля) |
-| `parseStrippedDecimal`       | `utils/parse-stripped-decimal/`               | Число из «грязной» строки цены                                 |
-| `decodeHtmlEntities`         | `utils/decode-html-entities/`                 | HTML-entities в title/тексте                                   |
-| `parseJsonHtmlAttribute`     | `utils/parse-json-html-attribute/`            | JSON из HTML-атрибута                                          |
-| `tryParseJsonRecord`         | `utils/try-parse-json-record/`                | Безопасный parse в plain object                                |
-| `resolveHrefAgainstBase`     | `utils/resolve-href-against-base/`            | Относительный href → absolute                                  |
-| `resolveLazyListingImage`    | `utils/resolve-lazy-listing-image/`           | Картинка листинга (lazy placeholder / srcset / data-src)       |
-| `mergeResponseCookies`       | `utils/merge-response-cookies/`               | Merge `Set-Cookie` / Cookie header                             |
-| `parseHttpProxyUrl`          | `utils/parse-http-proxy-url/`                 | Proxy URL → axios proxy config                                 |
-| `createHttpsProxyAgent`      | `utils/create-https-proxy-agent/`             | `HttpsProxyAgent` из proxy URL                                 |
-| `sleep`                      | `utils/sleep.ts`                              | Async delay                                                    |
-| `browserRequest`             | `utils/browserRequest.ts`                     | Shared axios, `browserGet`, `logBrowserError`                  |
-| `fetchPageHtml`              | `utils/fetchPageHtml.ts`                      | Multi-transport HTML GET                                       |
-| `resolveBrowserTransport`    | `utils/resolveBrowserTransport.ts`            | Выбор http/impit/playwright                                    |
-| `impitGet` / `playwrightGet` | `utils/impitGet.ts`, `utils/playwrightGet.ts` | Транспортные GET                                               |
-| `createFreshImpitClient`     | `utils/impitGet.ts`                           | Эфемерный Impit без кэша и без proxy                           |
-| `admToolsChallenge`          | `utils/adm-tools-challenge/`                  | Detect/solve adm.tools challenge                               |
-| `logBrowserStockResult`      | `utils/logBrowserStockResult.ts`              | Rate-limited stock result log                                  |
-| `browserOriginBlockedError`  | `utils/browserOriginBlockedError.ts`          | CF 520–526 / ORIGIN_BLOCKED                                    |
+| Утилита                      | Путь                                          | Когда брать                                                                    |
+| ---------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `toMoney`                    | `utils/to-money/`                             | Округление цены до 2 знаков (пересчёт истории partymall и любые денежные поля) |
+| `parseStrippedDecimal`       | `utils/parse-stripped-decimal/`               | Число из «грязной» строки цены                                                 |
+| `decodeHtmlEntities`         | `utils/decode-html-entities/`                 | HTML-entities в title/тексте                                                   |
+| `parseJsonHtmlAttribute`     | `utils/parse-json-html-attribute/`            | JSON из HTML-атрибута                                                          |
+| `tryParseJsonRecord`         | `utils/try-parse-json-record/`                | Безопасный parse в plain object                                                |
+| `resolveHrefAgainstBase`     | `utils/resolve-href-against-base/`            | Относительный href → absolute                                                  |
+| `resolveLazyListingImage`    | `utils/resolve-lazy-listing-image/`           | Картинка листинга (lazy placeholder / srcset / data-src)                       |
+| `mergeResponseCookies`       | `utils/merge-response-cookies/`               | Merge `Set-Cookie` / Cookie header                                             |
+| `parseHttpProxyUrl`          | `utils/parse-http-proxy-url/`                 | Proxy URL → axios proxy config                                                 |
+| `createHttpsProxyAgent`      | `utils/create-https-proxy-agent/`             | `HttpsProxyAgent` из proxy URL                                                 |
+| `sleep`                      | `utils/sleep.ts`                              | Async delay                                                                    |
+| `browserRequest`             | `utils/browserRequest.ts`                     | Shared axios, `browserGet`, `logBrowserError`                                  |
+| `fetchPageHtml`              | `utils/fetchPageHtml.ts`                      | Multi-transport HTML GET                                                       |
+| `resolveBrowserTransport`    | `utils/resolveBrowserTransport.ts`            | Выбор http/impit/playwright                                                    |
+| `impitGet` / `playwrightGet` | `utils/impitGet.ts`, `utils/playwrightGet.ts` | Транспортные GET                                                               |
+| `createFreshImpitClient`     | `utils/impitGet.ts`                           | Эфемерный Impit без кэша и без proxy                                           |
+| `admToolsChallenge`          | `utils/adm-tools-challenge/`                  | Detect/solve adm.tools challenge                                               |
+| `logBrowserStockResult`      | `utils/logBrowserStockResult.ts`              | Rate-limited stock result log                                                  |
+| `browserOriginBlockedError`  | `utils/browserOriginBlockedError.ts`          | CF 520–526 / ORIGIN_BLOCKED                                                    |
 
 #### `browser/promua/`
 

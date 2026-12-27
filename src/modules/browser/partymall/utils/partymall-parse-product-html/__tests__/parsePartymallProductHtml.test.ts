@@ -13,20 +13,20 @@ function readFixture(name: string): string {
 }
 
 describe("parsePartymallProductHtml", () => {
-  it("sku-page: in-stock with pack divides price and multiplies stock", () => {
+  it("sku-page: in-stock returns storefront pack qty and pack price", () => {
     const result = parsePartymallProductHtml(readFixture("sku-page.txt"));
-    expect(result).toMatchObject({ stock: 2300, price: 1.7, artikul: "G90 01" });
+    expect(result).toMatchObject({ stock: 23, price: 170.04, artikul: "G90 01" });
     expect(result.title).toContain("Gemar");
   });
 
-  it("sku-page-sale: uses sale price / pack and stock × pack", () => {
+  it("sku-page-sale: uses sale pack price and storefront stock", () => {
     const result = parsePartymallProductHtml(readFixture("sku-page-sale.txt"));
-    expect(result).toMatchObject({ stock: 20, price: 5.29, artikul: "3256-0003" });
+    expect(result).toMatchObject({ stock: 2, price: 52.88, artikul: "3256-0003" });
   });
 
-  it("sku-page-soldout: stock 0 with per-piece price", () => {
+  it("sku-page-soldout: stock 0 with storefront pack price", () => {
     const result = parsePartymallProductHtml(readFixture("sku-page-soldout.txt"));
-    expect(result).toMatchObject({ stock: 0, price: 1.7, artikul: "G90 43" });
+    expect(result).toMatchObject({ stock: 0, price: 170.04, artikul: "G90 43" });
   });
 
   it("sku-page-wholesale: base price, ignores wholesale tiers, no pack", () => {
@@ -80,8 +80,8 @@ describe("parsePartymallProductHtml", () => {
       </div>
     </body></html>`;
     expect(parsePartymallProductHtml(html)).toMatchObject({
-      stock: 50,
-      price: 1,
+      stock: 5,
+      price: 10,
       artikul: "ART-1",
     });
   });

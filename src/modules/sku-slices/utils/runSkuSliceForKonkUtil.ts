@@ -28,12 +28,16 @@ import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limit
 import { resetImpitClientCache } from "../../browser/utils/impitGet.js";
 import { normalizeCompetitorName } from "../../slices/config/excludedCompetitors.js";
 import { loadSlicedSkusForKonk } from "./loadSlicedSkusForKonk.js";
+import { loadKonkSkusForSlice } from "./loadKonkSkusForSlice.js";
+import type { FailedGroupSliceRef } from "./failedGroupSliceRef.js";
 import { filterSlicedSkusForRotation } from "./filterSlicedSkusForRotation.js";
 import { isSkuSliceDataKeyFilled } from "./isSkuSliceDataKeyFilled.js";
 import type { ISkuSliceRotationMeta } from "../models/skuSliceTypes.js";
 import { ensureSkuSliceDayMeta, upsertSkuSliceDayMeta } from "./skuSliceDayMetaStore.js";
 import { loadDayPointsForProductIds, upsertDayPoint } from "./skuSliceMonthStore.js";
 import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
+import { isGroupSliceKonk } from "../../slices/config/sliceKindByKonk.js";
+import { runGroupSkuSliceForKonkUtil } from "./runGroupSkuSliceForKonkUtil.js";
 
 type SliceCounters = {
   count: number;
@@ -474,6 +478,7 @@ export type SkuSliceKonkResult = {
   invalid: number;
   errors: number;
   abortReason?: SkuSliceAbortReason;
+  failedGroups?: FailedGroupSliceRef[];
 };
 
 export async function runSkuSliceForKonkUtil(
@@ -483,12 +488,15 @@ export async function runSkuSliceForKonkUtil(
   throwIfInactiveCompetitor(konkName);
   const log = createLogger({ module: "sku-slices", konkName });
   const sliceDate = toSliceDate(date);
-  const skus = await loadSlicedSkusForKonk(konkName, "_id productId");
+  const groupKind = isGroupSliceKonk(konkName);
+  const skus = groupKind
+    ? await loadKonkSkusForSlice(konkName, "_id productId url")
+    : await loadSlicedSkusForKonk(konkName, "_id productId");
 
   await ensureSkuSliceDayMeta(konkName, sliceDate);
 
   const counters: SliceCounters = { count: 0, invalid: 0, errors: 0 };
-  const total = skus.length;
+  let total = skus.length;
   const withPidAll = skus.filter((s) => (s.productId ?? "").trim() !== "") as SlicedSkuRow[];
   counters.invalid += total - withPidAll.length;
 
@@ -513,6 +521,7 @@ export async function runSkuSliceForKonkUtil(
   }
 
   let abortReason: SkuSliceAbortReason | null;
+  let failedGroups: FailedGroupSliceRef[] | undefined;
 
   if (isAirSkuSliceChunkKonk(konkName)) {
     abortReason = await runAirSkuSliceWithChunks({
@@ -521,6 +530,15 @@ export async function runSkuSliceForKonkUtil(
       withPid,
       counters,
     });
+  } else if (groupKind) {
+    const groupOutcome = await runGroupSkuSliceForKonkUtil({
+      konkName,
+      sliceDate,
+      counters,
+    });
+    abortReason = groupOutcome.abortReason;
+    failedGroups = groupOutcome.failedGroups;
+    total = groupOutcome.catalogTotal;
   } else {
     abortReason = await runStandardSkuSliceLoop({
       konkName,
@@ -556,6 +574,9 @@ export async function runSkuSliceForKonkUtil(
   }
   if (abortReason !== null) {
     result.abortReason = abortReason;
+  }
+  if (failedGroups && failedGroups.length > 0) {
+    result.failedGroups = failedGroups;
   }
   return result;
 }

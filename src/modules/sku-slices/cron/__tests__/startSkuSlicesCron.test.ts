@@ -29,6 +29,9 @@ vi.mock("../../../../cron/analytics-notifications/formatSkuSlicesReport.js", () 
 vi.mock("../../../../cron/analytics-notifications/formatPackFlipReport.js", () => ({
   formatPackFlipReport: vi.fn(() => "pack-flip:ok"),
 }));
+vi.mock("../../utils/notifyFailedGroupSliceGroups.js", () => ({
+  notifyFailedGroupSliceGroups: vi.fn(),
+}));
 
 import { Sku } from "../../../skus/models/Sku.js";
 import { runSkuSliceForKonkUtil } from "../../utils/runSkuSliceForKonkUtil.js";
@@ -36,6 +39,7 @@ import { runSkuSlicePostCorrectionsUtil } from "../../utils/runSkuSlicePostCorre
 import { startSkuSlicesCron } from "../startSkuSlicesCron.js";
 import { getExcludedCompetitorSet } from "../../../slices/config/excludedCompetitors.js";
 import { sendCronAnalyticsReport } from "../../../../cron/analytics-notifications/sendCronAnalyticsReport.js";
+import { notifyFailedGroupSliceGroups } from "../../utils/notifyFailedGroupSliceGroups.js";
 
 describe("startSkuSlicesCron", () => {
   let cronCallback: (() => Promise<void>) | null = null;
@@ -72,6 +76,7 @@ describe("startSkuSlicesCron", () => {
       errors: 0,
     });
     vi.mocked(sendCronAnalyticsReport).mockResolvedValue(undefined);
+    vi.mocked(notifyFailedGroupSliceGroups).mockResolvedValue(undefined);
     vi.mocked(runSkuSlicePostCorrectionsUtil).mockResolvedValue({
       apply: true,
       dateFrom: "2026-04-03",
@@ -134,9 +139,29 @@ describe("startSkuSlicesCron", () => {
       expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku:air");
       expect(sendCronAnalyticsReport).toHaveBeenCalledWith("sku:svbum");
       expect(sendCronAnalyticsReport).toHaveBeenCalledTimes(3);
+      expect(notifyFailedGroupSliceGroups).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("notifies telegram when a konk returns failed group listings", async () => {
+    vi.mocked(Sku.distinct).mockResolvedValue(["partymall"] as never);
+    vi.mocked(runSkuSliceForKonkUtil).mockResolvedValue({
+      saved: true,
+      count: 1,
+      total: 2,
+      invalid: 0,
+      errors: 1,
+      failedGroups: [{ skugrId: "g1", url: "https://partymall.ua/g1" }],
+    });
+    startSkuSlicesCron();
+    await cronCallback?.();
+    expect(notifyFailedGroupSliceGroups).toHaveBeenCalledWith({
+      konkName: "partymall",
+      failedGroups: [{ skugrId: "g1", url: "https://partymall.ua/g1" }],
+      context: "night",
+    });
   });
 
   it("runs post-corrections even when no konks ran slices", async () => {

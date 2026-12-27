@@ -50,7 +50,7 @@ describe("getPartymallStockController", () => {
   it("200 returns stock data", async () => {
     const mockData = {
       stock: 23,
-      price: 1.7,
+      price: 170.04,
       title: "Повітряні кулі",
       artikul: "G90 01",
     };

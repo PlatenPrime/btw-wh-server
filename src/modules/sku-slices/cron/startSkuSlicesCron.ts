@@ -7,6 +7,7 @@ import {
   formatSkuSlicesExcludedReport,
 } from "../../../cron/analytics-notifications/formatSkuSlicesReport.js";
 import { sendCronAnalyticsReport } from "../../../cron/analytics-notifications/sendCronAnalyticsReport.js";
+import { notifyFailedGroupSliceGroups } from "../utils/notifyFailedGroupSliceGroups.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import { toNextKyivSliceDate } from "../../../utils/sliceDate.js";
 import { Sku } from "../../skus/models/Sku.js";
@@ -30,6 +31,13 @@ async function runAndReportKonkSlice(konkName: string, sliceDate: Date): Promise
     ...(r.abortReason ? { abortReason: r.abortReason } : {}),
   };
   await sendCronAnalyticsReport(formatSkuKonkSliceReport(stats));
+  if (r.failedGroups && r.failedGroups.length > 0) {
+    await notifyFailedGroupSliceGroups({
+      konkName,
+      failedGroups: r.failedGroups,
+      context: "night",
+    });
+  }
   return stats;
 }
 

@@ -14,12 +14,26 @@ function listingHtml(cards: string): string {
   return `<html><body><div class="ds-category-products">${cards}</div></body></html>`;
 }
 
-function card(opts: { productId: string; href: string; title: string; imageSrc: string }): string {
+function card(opts: {
+  productId: string;
+  href: string;
+  title: string;
+  imageSrc: string;
+  price?: string;
+  stockHtml?: string;
+}): string {
+  const price =
+    opts.price != null
+      ? `<div class="ds-module-price"><div class="ds-price-new">${opts.price}</div></div>`
+      : "";
+  const stock = opts.stockHtml ?? "";
   return `<div class="ds-module-item product-layout" data-pid="${opts.productId}">
     <div class="ds-module-img-box">
       <img src="${opts.imageSrc}" alt="${opts.title}" title="${opts.title}" />
     </div>
     <a href="${opts.href}" class="ds-module-title">${opts.title}</a>
+    ${price}
+    ${stock}
   </div>`;
 }
 
@@ -48,7 +62,101 @@ describe("parsePartymallGroupListingProducts", () => {
       title: "Balloon Set",
       url: "https://partymall.ua/vozdushnyje-shary-item-a",
       imageUrl: "https://partymall.ua/image/a.webp",
+      stock: -1,
+      price: -1,
     });
+  });
+
+  it("parses storefront pack price and stock from the card", () => {
+    const html = listingHtml(
+      card({
+        productId: "1064",
+        href: "/item",
+        title: "Pack",
+        imageSrc: "/image/p.webp",
+        price: "171.60 грн",
+        stockHtml: `<div class="ds-module-stock green-text">В наявності: <span>4</span></div>`,
+      }),
+    );
+    const $ = cheerio.load(html);
+    expect(parsePartymallGroupListingProducts($, BASE).get("1064")).toMatchObject({
+      stock: 4,
+      price: 171.6,
+    });
+  });
+
+  it("uses sale ds-price-new and ignores old price", () => {
+    const html = listingHtml(`<div class="ds-module-item" data-pid="1752">
+      <div class="ds-module-img-box"><img src="/image/s.webp" alt="Sale" /></div>
+      <a href="/sale" class="ds-module-title">Sale</a>
+      <div class="ds-module-price">
+        <div class="ds-price-old">150.80 грн</div>
+        <div class="ds-price-new">120.64 грн</div>
+      </div>
+      <div class="ds-module-stock">В наявності: <span>1</span></div>
+    </div>`);
+    const $ = cheerio.load(html);
+    expect(parsePartymallGroupListingProducts($, BASE).get("1752")).toMatchObject({
+      stock: 1,
+      price: 120.64,
+    });
+  });
+
+  it("ignores wholesale discount block and parses comma price", () => {
+    const html = listingHtml(`<div class="ds-module-item" data-pid="88">
+      <div class="ds-module-img-box"><img src="/image/w.webp" alt="Wholesale" /></div>
+      <a href="/w" class="ds-module-title">Wholesale</a>
+      <div class="ds-module-price"><div class="ds-price-new">171,60 грн</div></div>
+      <div class="as-product-price-discount">150.00 грн</div>
+      <div class="ds-module-stock">В наявності: <span>2</span></div>
+    </div>`);
+    const $ = cheerio.load(html);
+    expect(parsePartymallGroupListingProducts($, BASE).get("88")).toMatchObject({
+      stock: 2,
+      price: 171.6,
+    });
+  });
+
+  it("OOS without qty is stock 0", () => {
+    const html = listingHtml(
+      card({
+        productId: "9",
+        href: "/oos",
+        title: "OOS",
+        imageSrc: "/image/o.webp",
+        price: "171.60 грн",
+        stockHtml: `<div class="ds-module-stock">Немає в наявності</div>`,
+      }),
+    );
+    const $ = cheerio.load(html);
+    expect(parsePartymallGroupListingProducts($, BASE).get("9")).toMatchObject({
+      stock: 0,
+      price: 171.6,
+    });
+  });
+
+  it("russian OOS and unparseable stock become 0 and -1", () => {
+    const html = listingHtml(
+      `${card({
+        productId: "11",
+        href: "/ru",
+        title: "Ru",
+        imageSrc: "/image/ru.webp",
+        price: "10 грн",
+        stockHtml: `<div class="ds-module-stock red-text">Нет в наличии</div>`,
+      })}${card({
+        productId: "12",
+        href: "/unk",
+        title: "Unk",
+        imageSrc: "/image/unk.webp",
+        price: "10 грн",
+        stockHtml: `<div class="ds-module-stock">Очікується</div>`,
+      })}`,
+    );
+    const $ = cheerio.load(html);
+    const result = parsePartymallGroupListingProducts($, BASE);
+    expect(result.get("11")).toMatchObject({ stock: 0, price: 10 });
+    expect(result.get("12")).toMatchObject({ stock: -1, price: 10 });
   });
 
   it("skips data-pid=0000 header row", () => {
@@ -94,7 +202,20 @@ describe("parsePartymallGroupListingProducts", () => {
     expect(result.get("1064")).toMatchObject({
       productId: "1064",
       title: expect.stringContaining("Belbal"),
+      stock: 4,
+      price: 171.6,
     });
+  });
+
+  it("skugr2-page-2-last fixture: OOS cards keep price and stock 0", () => {
+    const $ = cheerio.load(readFixtureHtml("skugr2-page-2-last.txt"));
+    const result = parsePartymallGroupListingProducts(
+      $,
+      "https://partymall.ua/svjech-prazdn-chnyje/svjech-klass-chjesk-je",
+    );
+    const oos = [...result.values()].find((row) => row.stock === 0);
+    expect(oos).toBeDefined();
+    expect(oos!.price).toBeGreaterThan(0);
   });
 
   it("skugr1-page-2-last fixture: 1 product", () => {

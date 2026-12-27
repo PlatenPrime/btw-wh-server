@@ -12,11 +12,14 @@ import {
   UNSUPPORTED_KONK_CODE,
 } from "../../skus/utils/getSkuStockDataUtil.js";
 import { getCompensationExcludedCompetitorSet } from "../../slices/config/excludedCompetitors.js";
+import { isGroupSliceKonk } from "../../slices/config/sliceKindByKonk.js";
 import { isFullMinusOneSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 import {
   buildCompensatingDataKeyQueue,
   runCompensatingSliceRefetchLoop,
 } from "./compensatingSliceRunner.js";
+import { runCompensatingGroupSliceForKonk } from "./runCompensatingGroupSliceForKonk.js";
+import type { FailedGroupSliceRef } from "../../sku-slices/utils/failedGroupSliceRef.js";
 import { shouldRefetchSkuSliceItem } from "./shouldRefetchSkuSliceItem.js";
 
 type SkuIdLean = { _id: { toString(): string } };
@@ -54,7 +57,11 @@ async function resolveKonkNamesForDay(sliceDate: Date, konkName?: string): Promi
 export async function runCompensatingSkuSlices(
   sliceDate: Date,
   options?: RunCompensatingSkuSlicesOptions,
-): Promise<{ refetched: number; updated: number }> {
+): Promise<{
+  refetched: number;
+  updated: number;
+  failedGroupsByKonk?: Record<string, FailedGroupSliceRef[]>;
+}> {
   const day = toSliceDate(sliceDate);
   const excluded = getCompensationExcludedCompetitorSet("skuSlices");
   const konkNames = await resolveKonkNamesForDay(day, options?.konkName);
@@ -66,13 +73,24 @@ export async function runCompensatingSkuSlices(
   }
 
   const queue = buildCompensatingDataKeyQueue(docs, excluded, shouldRefetchSkuSliceItem);
+  const skuQueue = queue.filter((item) => !isGroupSliceKonk(item.konkName));
+  const groupInvalidByKonk = new Map<string, string[]>();
+  for (const item of queue) {
+    if (!isGroupSliceKonk(item.konkName)) {
+      continue;
+    }
+    const list = groupInvalidByKonk.get(item.konkName) ?? [];
+    list.push(item.dataKey);
+    groupInvalidByKonk.set(item.konkName, list);
+  }
 
   const updatedByKonk = new Map<string, Set<string>>();
+  const failedGroupsByKonk: Record<string, FailedGroupSliceRef[]> = {};
 
-  let stats;
+  let stats: { refetched: number; updated: number };
   try {
     stats = await runCompensatingSliceRefetchLoop(
-      queue,
+      skuQueue,
       async ({ konkName, dataKey }) => {
         const productKey = dataKey;
         try {
@@ -148,6 +166,30 @@ export async function runCompensatingSkuSlices(
         signal: options?.signal,
       },
     );
+
+    for (const [groupKonk, invalidProductIds] of groupInvalidByKonk) {
+      const groupStats = await runCompensatingGroupSliceForKonk({
+        konkName: groupKonk,
+        sliceDate: day,
+        invalidProductIds,
+        signal: options?.signal,
+        onProgress: options?.onProgress,
+      });
+      stats = {
+        refetched: stats.refetched + groupStats.refetched,
+        updated: stats.updated + groupStats.updated,
+      };
+      if (groupStats.failedGroups.length > 0) {
+        failedGroupsByKonk[groupKonk] = groupStats.failedGroups;
+      }
+      if (groupStats.updatedProductIds.length > 0) {
+        const set = updatedByKonk.get(groupKonk) ?? new Set<string>();
+        for (const productId of groupStats.updatedProductIds) {
+          set.add(productId);
+        }
+        updatedByKonk.set(groupKonk, set);
+      }
+    }
   } finally {
     for (const [konkName, productIds] of updatedByKonk) {
       await afterSkuSliceStockMutation({
@@ -158,5 +200,8 @@ export async function runCompensatingSkuSlices(
     }
   }
 
+  if (Object.keys(failedGroupsByKonk).length > 0) {
+    return { ...stats, failedGroupsByKonk };
+  }
   return stats;
 }

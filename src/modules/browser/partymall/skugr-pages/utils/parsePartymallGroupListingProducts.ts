@@ -8,6 +8,10 @@ export type PartymallGroupPageProduct = {
   title: string;
   url: string;
   imageUrl: string;
+  /** Витринный остаток в пачках; `-1` если карточку не удалось разобрать. */
+  stock: number;
+  /** Витринная цена пачки; `-1` если карточку не удалось разобрать. */
+  price: number;
 };
 
 function pickImageUrl($card: BrowserCheerio, currentPageUrl: string): string | null {
@@ -30,9 +34,50 @@ function pickTitle($card: BrowserCheerio): string {
   return decodeHtmlEntities(raw).replace(/\s+/g, " ").trim();
 }
 
+function parseListingPriceText(raw: string): number | null {
+  const normalized = raw.replace(/\s+/g, " ").replace(",", ".").trim();
+  const match = normalized.match(/(\d+(?:\.\d+)?)/);
+  if (!match?.[1]) {
+    return null;
+  }
+  const value = parseFloat(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function pickListingPrice($card: BrowserCheerio): number {
+  const parsed = parseListingPriceText($card.find(".ds-module-price .ds-price-new").first().text());
+  return parsed === null ? -1 : parsed;
+}
+
+function pickListingStock($card: BrowserCheerio): number {
+  const $stock = $card.find(".ds-module-stock").first();
+  if ($stock.length === 0) {
+    return -1;
+  }
+  const text = $stock.text().replace(/\s+/g, " ").trim();
+  const isOos =
+    $stock.hasClass("red-text") ||
+    /немає\s+в\s+наявності/i.test(text) ||
+    /нет\s+в\s+наличии/i.test(text);
+
+  const match = text.match(/(\d+)\s*$/) ?? text.match(/:\s*(\d+)/);
+  if (match?.[1]) {
+    const qty = parseInt(match[1], 10);
+    if (Number.isFinite(qty) && qty >= 0) {
+      return isOos ? 0 : qty;
+    }
+  }
+
+  if (isOos) {
+    return 0;
+  }
+  return -1;
+}
+
 /**
  * Листинг категории partymall.ua: карточки в `.ds-category-products`.
  * `data-pid="0000"` — заголовок таблицы, пропускаем. 404 → пустая Map.
+ * Цена и остаток — сырые витринные значения пачки, без pack-конверсии.
  */
 export function parsePartymallGroupListingProducts(
   $: cheerio.CheerioAPI,
@@ -73,6 +118,8 @@ export function parsePartymallGroupListingProducts(
       title,
       url,
       imageUrl,
+      stock: pickListingStock($card),
+      price: pickListingPrice($card),
     });
   });
 

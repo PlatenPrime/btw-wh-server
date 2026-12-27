@@ -1,6 +1,6 @@
 import { normalizeCompetitorName } from "./excludedCompetitors.js";
 
-export type ScrapeRunKind = "skuSlice" | "groupPagesFill" | "groupPagesPage";
+export type ScrapeRunKind = "skuSlice" | "groupPagesFill" | "groupPagesPage" | "groupSlicePage";
 
 export type JitterRange = {
   minMs: number;
@@ -44,6 +44,16 @@ export const DEFAULT_GROUP_PAGES_FILL_JITTER: JitterRange = {
   maxMs: 0,
 };
 
+export const DEFAULT_GROUP_SLICE_PAGE_JITTER: JitterRange = {
+  minMs: 3000,
+  maxMs: 7000,
+};
+
+export const DEFAULT_GROUP_SLICE_INTER_UNIT_JITTER: JitterRange = {
+  minMs: 20_000,
+  maxMs: 45_000,
+};
+
 const AIR_SKU_SLICE_PROFILE: CompetitorScrapeProfile = {
   requestJitter: { minMs: 2000, maxMs: 5000 },
   cluster: { every: 10, pauseMinMs: 20_000, pauseMaxMs: 40_000 },
@@ -79,6 +89,10 @@ export const DEFAULT_SCRAPE_PROFILES: Readonly<Record<ScrapeRunKind, CompetitorS
   },
   groupPagesPage: {
     requestJitter: DEFAULT_GROUP_PAGES_PAGE_JITTER,
+  },
+  groupSlicePage: {
+    requestJitter: DEFAULT_GROUP_SLICE_PAGE_JITTER,
+    interUnit: DEFAULT_GROUP_SLICE_INTER_UNIT_JITTER,
   },
 };
 
