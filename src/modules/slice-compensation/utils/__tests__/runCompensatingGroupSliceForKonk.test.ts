@@ -19,6 +19,7 @@ vi.mock("../../../sku-slices/utils/runGroupSliceLeftoverProductPages.js", () => 
 }));
 vi.mock("../../../sku-slices/utils/skuSliceMonthStore.js", () => ({
   upsertDayPoint: vi.fn(),
+  loadDayPointsForProductIds: vi.fn(),
 }));
 vi.mock("../../../sku-slices/utils/delayBetweenGroupSliceUnits.js", () => ({
   delayBetweenGroupSliceUnits: vi.fn().mockResolvedValue(undefined),
@@ -34,7 +35,10 @@ import { fetchGroupSliceCardsWithRetry } from "../../../sku-slices/utils/fetchGr
 import { fillSkugrFromGroupSliceCards } from "../../../sku-slices/utils/fillSkugrFromGroupSliceCards.js";
 import { loadKonkSkugrsForGroupSlice } from "../../../sku-slices/utils/loadKonkSkugrsForGroupSlice.js";
 import { runGroupSliceLeftoverProductPages } from "../../../sku-slices/utils/runGroupSliceLeftoverProductPages.js";
-import { upsertDayPoint } from "../../../sku-slices/utils/skuSliceMonthStore.js";
+import {
+  loadDayPointsForProductIds,
+  upsertDayPoint,
+} from "../../../sku-slices/utils/skuSliceMonthStore.js";
 import { delayBetweenGroupSliceUnits } from "../../../sku-slices/utils/delayBetweenGroupSliceUnits.js";
 import { runCompensatingGroupSliceForKonk } from "../runCompensatingGroupSliceForKonk.js";
 
@@ -52,9 +56,25 @@ function card(productId: string, stock: number, price: number) {
 describe("runCompensatingGroupSliceForKonk", () => {
   const sliceDate = new Date("2026-12-27T00:00:00.000Z");
 
+  const dayPoints: Record<string, { stock: number; price: number }> = {};
+
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(upsertDayPoint).mockResolvedValue(undefined);
+    for (const key of Object.keys(dayPoints)) {
+      delete dayPoints[key];
+    }
+    vi.mocked(upsertDayPoint).mockImplementation(async (_konk, productId, _date, item) => {
+      dayPoints[productId] = { stock: item.stock, price: item.price };
+    });
+    vi.mocked(loadDayPointsForProductIds).mockImplementation(async (_konk, productIds) => {
+      const out: Record<string, { stock: number; price: number }> = {};
+      for (const productId of productIds) {
+        if (dayPoints[productId]) {
+          out[productId] = dayPoints[productId]!;
+        }
+      }
+      return out;
+    });
     vi.mocked(runGroupSliceLeftoverProductPages).mockResolvedValue({
       abortReason: null,
       refetched: 0,
@@ -137,7 +157,7 @@ describe("runCompensatingGroupSliceForKonk", () => {
     vi.mocked(fetchGroupSliceCardsWithRetry).mockResolvedValue([card("1", -1, -1)]);
     vi.mocked(runGroupSliceLeftoverProductPages).mockImplementation(async (args) => {
       args.onUpdated?.("partymall-2");
-      return { abortReason: null, refetched: 1, updated: 1 };
+      return { abortReason: null, refetched: 2, updated: 1 };
     });
 
     const result = await runCompensatingGroupSliceForKonk({
@@ -149,7 +169,10 @@ describe("runCompensatingGroupSliceForKonk", () => {
     expect(upsertDayPoint).not.toHaveBeenCalled();
     expect(runGroupSliceLeftoverProductPages).toHaveBeenCalledWith(
       expect.objectContaining({
-        leftovers: [expect.objectContaining({ productId: "partymall-2" })],
+        leftovers: [
+          expect.objectContaining({ productId: "partymall-1" }),
+          expect.objectContaining({ productId: "partymall-2" }),
+        ],
         writeMinusOne: false,
       }),
     );
@@ -184,6 +207,54 @@ describe("runCompensatingGroupSliceForKonk", () => {
         invalidProductIds: ["partymall-1"],
       }),
     ).rejects.toBeInstanceOf(BrowserOriginBlockedError);
+  });
+
+  it("writes invalid listing hit before crawling the next group", async () => {
+    const order: string[] = [];
+    vi.mocked(Sku.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          { _id: { toString: () => "sid1" }, productId: "partymall-1" },
+          { _id: { toString: () => "sid2" }, productId: "partymall-2" },
+        ]),
+      }),
+    } as never);
+    vi.mocked(loadKonkSkugrsForGroupSlice).mockResolvedValue([
+      {
+        _id: { toString: () => "g1" },
+        url: "https://partymall.ua/g1",
+        skus: [{ toString: () => "sid1" }],
+      },
+      {
+        _id: { toString: () => "g2" },
+        url: "https://partymall.ua/g2",
+        skus: [{ toString: () => "sid2" }],
+      },
+    ] as never);
+    vi.mocked(fetchGroupSliceCardsWithRetry).mockImplementation(async (_konk, url) => {
+      order.push(`fetch:${url}`);
+      if (url.endsWith("/g1")) {
+        return [card("1", 1, 10)];
+      }
+      return [card("2", 2, 20)];
+    });
+    vi.mocked(upsertDayPoint).mockImplementation(async (_konk, productId, _date, item) => {
+      order.push(`write:${productId}`);
+      dayPoints[productId] = { stock: item.stock, price: item.price };
+    });
+
+    await runCompensatingGroupSliceForKonk({
+      konkName: "partymall",
+      sliceDate,
+      invalidProductIds: ["partymall-1", "partymall-2"],
+    });
+
+    expect(order).toEqual([
+      "fetch:https://partymall.ua/g1",
+      "write:partymall-1",
+      "fetch:https://partymall.ua/g2",
+      "write:partymall-2",
+    ]);
   });
 
   it("delays between crawled groups", async () => {
@@ -306,6 +377,9 @@ describe("runCompensatingGroupSliceForKonk", () => {
       }),
     ).rejects.toBeInstanceOf(PromUaRateLimitedError);
 
+    for (const key of Object.keys(dayPoints)) {
+      delete dayPoints[key];
+    }
     vi.mocked(fetchGroupSliceCardsWithRetry).mockResolvedValue([]);
     vi.mocked(runGroupSliceLeftoverProductPages).mockResolvedValue({
       abortReason: "origin_blocked",

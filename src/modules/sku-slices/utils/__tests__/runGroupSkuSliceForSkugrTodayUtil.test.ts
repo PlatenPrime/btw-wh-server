@@ -11,11 +11,12 @@ vi.mock("../runGroupSliceLeftoverProductPages.js", () => ({
 }));
 vi.mock("../skuSliceMonthStore.js", () => ({
   upsertDayPoint: vi.fn(),
+  loadDayPointsForProductIds: vi.fn(),
 }));
 
 import { fetchGroupSliceCardsWithRetry } from "../fetchGroupSliceCardsWithRetry.js";
 import { runGroupSliceLeftoverProductPages } from "../runGroupSliceLeftoverProductPages.js";
-import { upsertDayPoint } from "../skuSliceMonthStore.js";
+import { loadDayPointsForProductIds, upsertDayPoint } from "../skuSliceMonthStore.js";
 import { Sku } from "../../../skus/models/Sku.js";
 import { Skugr } from "../../../skugrs/models/Skugr.js";
 import { runGroupSkuSliceForSkugrTodayUtil } from "../runGroupSkuSliceForSkugrTodayUtil.js";
@@ -34,11 +35,27 @@ function card(productId: string, stock: number, price: number) {
 describe("runGroupSkuSliceForSkugrTodayUtil", () => {
   const sliceDate = new Date("2026-12-27T00:00:00.000Z");
 
+  const dayPoints: Record<string, { stock: number; price: number }> = {};
+
   beforeEach(async () => {
     await Sku.deleteMany({});
     await Skugr.deleteMany({});
     vi.clearAllMocks();
-    vi.mocked(upsertDayPoint).mockResolvedValue(undefined);
+    for (const key of Object.keys(dayPoints)) {
+      delete dayPoints[key];
+    }
+    vi.mocked(upsertDayPoint).mockImplementation(async (_konk, productId, _date, item) => {
+      dayPoints[productId] = { stock: item.stock, price: item.price };
+    });
+    vi.mocked(loadDayPointsForProductIds).mockImplementation(async (_konk, productIds) => {
+      const out: Record<string, { stock: number; price: number }> = {};
+      for (const productId of productIds) {
+        if (dayPoints[productId]) {
+          out[productId] = dayPoints[productId]!;
+        }
+      }
+      return out;
+    });
     vi.mocked(runGroupSliceLeftoverProductPages).mockResolvedValue({
       abortReason: null,
       refetched: 0,
@@ -238,6 +255,47 @@ describe("runGroupSkuSliceForSkugrTodayUtil", () => {
     });
     expect(onProgress).toHaveBeenCalledWith(0, 1, "Starting skugr group listing scrape");
     expect(onProgress).toHaveBeenCalledWith(1, 1, "SKU 1/1");
+  });
+
+  it("aborts leftover product pages and recounts listing points", async () => {
+    const skuHit = await Sku.create({
+      konkName: "partymall",
+      prodName: "pd",
+      productId: "partymall-1064",
+      title: "Hit",
+      url: "https://partymall.ua/hit",
+    });
+    const skuMiss = await Sku.create({
+      konkName: "partymall",
+      prodName: "pd",
+      productId: "partymall-x",
+      title: "Miss",
+      url: "https://partymall.ua/miss",
+    });
+    const skugr = await Skugr.create({
+      konkName: "partymall",
+      prodName: "pd",
+      title: "G",
+      url: "https://partymall.ua/g",
+      skus: [skuHit._id, skuMiss._id],
+    });
+    vi.mocked(fetchGroupSliceCardsWithRetry).mockResolvedValue([card("1064", 4, 171.6)]);
+    vi.mocked(runGroupSliceLeftoverProductPages).mockResolvedValue({
+      abortReason: "origin_blocked",
+      refetched: 0,
+      updated: 0,
+    });
+    const counters = { count: 0, invalid: 0, errors: 0 };
+    await runGroupSkuSliceForSkugrTodayUtil({
+      konkName: "partymall",
+      sliceDate,
+      skugrId: skugr._id.toString(),
+      groupUrl: "https://partymall.ua/g",
+      withPid: [{ productId: "partymall-1064" }, { productId: "partymall-x" }],
+      counters,
+    });
+    expect(counters.count).toBe(1);
+    expect(runGroupSliceLeftoverProductPages).toHaveBeenCalled();
   });
 
   it("creates missing sku from listing and writes its point the same run", async () => {

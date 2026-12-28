@@ -77,9 +77,9 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 ### Partymall: OpenCart / oct_deals (partymall.ua)
 
-Источник стока live — HTML главной карточки (`#product`). Цена витрины — `.ds-product-main-price .ds-price-new` (базовая/акционная; оптовые ступени `.product-discount-line` игнорируются). Остаток на витрине — число упаковок из `.ds-product-main-stock` (включая `0` при OOS). Кратность «Кількість в упаковці» больше не делит цену и не умножает остаток: live и срезы хранят сырые витринные пачки и цену пачки. Artikul — `#product-model-*` (не SEO `код:` из `<title>`). Характеристика pack читается только скриптом пересчёта старой истории.
+Источник стока live — HTML главной карточки (`#product`). Цена витрины — `.ds-product-main-price .ds-price-new` (базовая/акционная; оптовые ступени `.product-discount-line` игнорируются). В тексте цены допускается пробел тысяч, включая nbsp. Остаток на витрине — число упаковок из `.ds-product-main-stock` (включая `0` при OOS). Кратность «Кількість в упаковці» больше не делит цену и не умножает остаток: live и срезы хранят сырые витринные пачки и цену пачки. Artikul — `#product-model-*` (не SEO `код:` из `<title>`). Характеристика pack читается только скриптом пересчёта старой истории.
 
-`getPartymallStockData` и обход групп — `fetchPageHtml` с `konkName: "partymall"`. Листинг fill: `.ds-category-products .ds-module-item[data-pid]` (кроме `0000`), identity-поля. Листинг group-среза дополнительно берёт `.ds-module-price .ds-price-new` и `.ds-module-stock` (`Немає в наявності` → остаток `0`). Пагинация `rel=next`, `ocf` мержится с первой страницы; страница с `.error-404-wrapper` — пустой набор / stop.
+`getPartymallStockData` и обход групп — `fetchPageHtml` с `konkName: "partymall"`. Листинг fill: `.ds-category-products .ds-module-item[data-pid]` (кроме `0000`), identity-поля. Листинг group-среза дополнительно берёт `.ds-module-price .ds-price-new` (с пробелом тысяч) и `.ds-module-stock` (`Немає в наявності` → остаток `0`). Пагинация `rel=next`, `ocf` мержится с первой страницы; страница с `.error-404-wrapper` — пустой набор / stop.
 
 ### Multi-transport (`http` | `impit` | `playwright`)
 

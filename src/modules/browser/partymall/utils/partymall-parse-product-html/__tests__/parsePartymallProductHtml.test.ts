@@ -65,6 +65,22 @@ describe("parsePartymallProductHtml", () => {
     expect(parsePartymallProductHtml("")).toEqual(PARTYMALL_NEGATIVE_OUTCOME);
   });
 
+  it("parses thousand-separated main price", () => {
+    const html = `<html><body>
+      <div id="product">
+        <h1>Main</h1>
+        <span id="product-model-1">ART-2</span>
+        <div class="ds-product-main-stock green-text">В наявності: 2</div>
+        <div class="ds-product-main-price"><div class="ds-price-new">2 619.76 грн</div></div>
+      </div>
+    </body></html>`;
+    expect(parsePartymallProductHtml(html)).toMatchObject({
+      stock: 2,
+      price: 2619.76,
+      artikul: "ART-2",
+    });
+  });
+
   it("ignores related product prices outside main price block", () => {
     const html = `<html><body>
       <div id="product">

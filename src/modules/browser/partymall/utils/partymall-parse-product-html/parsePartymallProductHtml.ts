@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import type { BrowserCheerio, BrowserCheerioAPI } from "../../../utils/cheerioTypes.js";
 import type { PartymallProductInfo } from "../partymall-product-types/partymallProductInfo.js";
 import { PARTYMALL_NEGATIVE_OUTCOME } from "../partymall-product-types/partymallProductInfo.js";
+import { parsePartymallPriceText } from "../parse-partymall-price-text/parsePartymallPriceText.js";
 
 function withMeta(
   result: { stock: number; price: number },
@@ -51,16 +52,6 @@ function extractArtikul($: BrowserCheerioAPI, $product: BrowserCheerio): string 
     }
   });
   return fromJsonLd;
-}
-
-function parsePriceText(raw: string): number | null {
-  const normalized = raw.replace(/\s+/g, " ").replace(",", ".").trim();
-  const match = normalized.match(/(\d+(?:\.\d+)?)/);
-  if (!match?.[1]) {
-    return null;
-  }
-  const value = parseFloat(match[1]);
-  return Number.isFinite(value) ? value : null;
 }
 
 function parseStock($product: BrowserCheerio): number | null {
@@ -113,7 +104,7 @@ export function parsePartymallProductHtml(html: string): PartymallProductInfo {
     return PARTYMALL_NEGATIVE_OUTCOME;
   }
 
-  const price = parsePriceText(
+  const price = parsePartymallPriceText(
     $product.find(".ds-product-main-price .ds-price-new").first().text(),
   );
   if (price === null) {

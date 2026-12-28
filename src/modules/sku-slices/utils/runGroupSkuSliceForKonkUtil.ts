@@ -1,16 +1,16 @@
-import { isInvalidSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import type { SkuSliceAbortReason } from "../../sku-reporting/constants/skuSliceRequestJitterMs.js";
+import { collectSkusMissingDayPoints } from "./collectSkusMissingDayPoints.js";
 import { delayBetweenGroupSliceUnits } from "./delayBetweenGroupSliceUnits.js";
 import type { FailedGroupSliceRef } from "./failedGroupSliceRef.js";
 import { fetchGroupSliceCardsWithRetry } from "./fetchGroupSliceCardsWithRetry.js";
 import { fillSkugrFromGroupSliceCards } from "./fillSkugrFromGroupSliceCards.js";
 import { groupSliceAbortReasonFromError } from "./groupSliceAbortReason.js";
-import { indexGroupSliceCardsBySkuProductId } from "./indexGroupSliceCardsBySkuProductId.js";
 import { loadKonkSkugrsForGroupSlice } from "./loadKonkSkugrsForGroupSlice.js";
 import { loadKonkSkusForSlice } from "./loadKonkSkusForSlice.js";
+import { recountGroupSliceCountersFromDayPoints } from "./recountGroupSliceCountersFromDayPoints.js";
 import { runGroupSliceLeftoverProductPages } from "./runGroupSliceLeftoverProductPages.js";
-import { upsertDayPoint } from "./skuSliceMonthStore.js";
+import { writeGroupSliceListingPoints } from "./writeGroupSliceListingPoints.js";
 
 type SliceCounters = {
   count: number;
@@ -24,25 +24,9 @@ export type GroupSkuSliceKonkOutcome = {
   catalogTotal: number;
 };
 
-async function writeSkuPoint(args: {
-  konkName: string;
-  sliceDate: Date;
-  productKey: string;
-  stock: number;
-  price: number;
-  counters: SliceCounters;
-}): Promise<void> {
-  const dataItem = { stock: args.stock, price: args.price };
-  await upsertDayPoint(args.konkName, args.productKey, args.sliceDate, dataItem);
-  if (isInvalidSliceStockResult(dataItem)) {
-    args.counters.invalid += 1;
-  } else {
-    args.counters.count += 1;
-  }
-}
-
 /**
- * Ночной group-срез: все группы конкурента, fill с листинга, leftover — страница товара.
+ * Ночной group-срез: все группы конкурента, fill с листинга, точки пишутся сразу.
+ * Leftover — SKU без точки дня после обхода, затем страница товара.
  * ORIGIN_BLOCKED после ретраев обрывает хвост групп и не пишет leftover -1.
  */
 export async function runGroupSkuSliceForKonkUtil(args: {
@@ -52,8 +36,8 @@ export async function runGroupSkuSliceForKonkUtil(args: {
 }): Promise<GroupSkuSliceKonkOutcome> {
   const { konkName, sliceDate, counters } = args;
   const log = createLogger({ module: "sku-slices", konkName });
+  const invalidBase = counters.invalid;
   const groups = await loadKonkSkugrsForGroupSlice(konkName);
-  const found = new Map<string, { stock: number; price: number }>();
   const failedGroups: FailedGroupSliceRef[] = [];
   let abortReason: SkuSliceAbortReason | null = null;
 
@@ -69,10 +53,7 @@ export async function runGroupSkuSliceForKonkUtil(args: {
       try {
         const cards = await fetchGroupSliceCardsWithRetry(konkName, groupUrl);
         await fillSkugrFromGroupSliceCards(group, cards);
-        const indexed = indexGroupSliceCardsBySkuProductId(konkName, cards);
-        for (const [productId, point] of indexed) {
-          found.set(productId, point);
-        }
+        await writeGroupSliceListingPoints({ konkName, sliceDate, cards });
       } catch (err) {
         const reason = groupSliceAbortReasonFromError(err);
         if (reason) {
@@ -107,32 +88,24 @@ export async function runGroupSkuSliceForKonkUtil(args: {
   }
 
   const catalog = await loadKonkSkusForSlice(konkName, "_id productId url");
-  const leftovers: typeof catalog = [];
-
-  for (const sku of catalog) {
-    const productKey = (sku.productId ?? "").trim();
-    if (!productKey) {
-      continue;
-    }
-    const point = found.get(productKey);
-    if (point) {
-      await writeSkuPoint({
-        konkName,
-        sliceDate,
-        productKey,
-        stock: point.stock,
-        price: point.price,
-        counters,
-      });
-      continue;
-    }
-    leftovers.push(sku);
-  }
 
   if (abortReason !== null) {
-    counters.errors += leftovers.length;
+    await recountGroupSliceCountersFromDayPoints({
+      konkName,
+      sliceDate,
+      catalog,
+      counters,
+      invalidBase,
+      missingPointsAsErrors: true,
+    });
     return { abortReason, failedGroups, catalogTotal: catalog.length };
   }
+
+  const leftovers = await collectSkusMissingDayPoints({
+    konkName,
+    sliceDate,
+    skus: catalog,
+  });
 
   const leftoverOutcome = await runGroupSliceLeftoverProductPages({
     konkName,
@@ -140,6 +113,15 @@ export async function runGroupSkuSliceForKonkUtil(args: {
     leftovers,
     counters,
     writeMinusOne: true,
+  });
+
+  await recountGroupSliceCountersFromDayPoints({
+    konkName,
+    sliceDate,
+    catalog,
+    counters,
+    invalidBase,
+    missingPointsAsErrors: false,
   });
 
   return {

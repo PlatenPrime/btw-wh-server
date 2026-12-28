@@ -1,16 +1,17 @@
 import { isOriginBlockedError } from "../../browser/utils/browserOriginBlockedError.js";
 import { isPromUaRateLimitedError } from "../../browser/promua/promua-rate-limited-error/promUaRateLimitedError.js";
 import { logModuleError, logModuleInfo, logModuleWarn } from "../../../logging/logModuleError.js";
+import { collectSkusInvalidOrMissingDayPoints } from "../../sku-slices/utils/collectSkusMissingDayPoints.js";
 import { delayBetweenGroupSliceUnits } from "../../sku-slices/utils/delayBetweenGroupSliceUnits.js";
 import type { FailedGroupSliceRef } from "../../sku-slices/utils/failedGroupSliceRef.js";
 import { fetchGroupSliceCardsWithRetry } from "../../sku-slices/utils/fetchGroupSliceCardsWithRetry.js";
 import { fillSkugrFromGroupSliceCards } from "../../sku-slices/utils/fillSkugrFromGroupSliceCards.js";
-import { indexGroupSliceCardsBySkuProductId } from "../../sku-slices/utils/indexGroupSliceCardsBySkuProductId.js";
 import { loadKonkSkugrsForGroupSlice } from "../../sku-slices/utils/loadKonkSkugrsForGroupSlice.js";
 import { runGroupSliceLeftoverProductPages } from "../../sku-slices/utils/runGroupSliceLeftoverProductPages.js";
-import { upsertDayPoint } from "../../sku-slices/utils/skuSliceMonthStore.js";
+import { loadDayPointsForProductIds } from "../../sku-slices/utils/skuSliceMonthStore.js";
+import { writeGroupSliceListingPoints } from "../../sku-slices/utils/writeGroupSliceListingPoints.js";
 import { Sku } from "../../skus/models/Sku.js";
-import { isFullMinusOneSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
+import { isInvalidSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 
 export type CompensatingGroupSliceStats = {
   refetched: number;
@@ -26,8 +27,8 @@ function throwIfAborted(signal?: AbortSignal): void {
 }
 
 /**
- * Компенсация group-konk: retry листинга групп с invalid SKU, leftover — страница товара.
- * Пишет точку только если ответ не полный -1/-1.
+ * Компенсация group-konk: retry листинга групп с invalid SKU, точки invalid пишутся сразу.
+ * Leftover — invalid/missing после обхода, страница товара. Пишет точку только если ответ не полный -1/-1.
  */
 export async function runCompensatingGroupSliceForKonk(args: {
   konkName: string;
@@ -75,7 +76,6 @@ export async function runCompensatingGroupSliceForKonk(args: {
     (group.skus ?? []).some((skuId) => skuIdToProductId.has(skuId.toString())),
   );
 
-  const found = new Map<string, { stock: number; price: number }>();
   const failedGroups: FailedGroupSliceRef[] = [];
   const progressTotal = Math.max(groupsToCrawl.length, 1);
   onProgress?.(0, progressTotal, "Starting compensating group listing");
@@ -95,10 +95,13 @@ export async function runCompensatingGroupSliceForKonk(args: {
       try {
         const cards = await fetchGroupSliceCardsWithRetry(konkName, groupUrl);
         await fillSkugrFromGroupSliceCards(group, cards);
-        const indexed = indexGroupSliceCardsBySkuProductId(konkName, cards);
-        for (const [productId, point] of indexed) {
-          found.set(productId, point);
-        }
+        await writeGroupSliceListingPoints({
+          konkName,
+          sliceDate,
+          cards,
+          onlyProductIds: invalidSet,
+          skipFullMinusOne: true,
+        });
       } catch (err) {
         if (isPromUaRateLimitedError(err) || isOriginBlockedError(err)) {
           logModuleError("slice-compensation", err, "compensating group listing aborted", {
@@ -124,43 +127,40 @@ export async function runCompensatingGroupSliceForKonk(args: {
     }
   }
 
+  const trackedSkus = [...skuByProductId.values()];
+  const dayPoints = await loadDayPointsForProductIds(
+    konkName,
+    [...skuByProductId.keys()],
+    sliceDate,
+  );
+
   let refetched = 0;
   let updated = 0;
   const updatedProductIds: string[] = [];
-  const leftovers: Array<{ _id: { toString(): string }; productId?: string; url?: string }> = [];
 
-  for (const productKey of invalidSet) {
-    const point = found.get(productKey);
-    if (!point) {
-      const sku = skuByProductId.get(productKey);
-      if (sku) {
-        leftovers.push(sku);
-      } else {
-        logModuleInfo("slice-compensation", "compensating group sku missing on listing", {
-          konkName,
-          productKey,
-          kind: "group",
-        });
-      }
+  for (const productKey of skuByProductId.keys()) {
+    const point = dayPoints[productKey];
+    if (!point || isInvalidSliceStockResult(point)) {
       continue;
     }
     refetched += 1;
-    let wrote = 0;
-    if (!isFullMinusOneSliceStockResult(point)) {
-      await upsertDayPoint(konkName, productKey, sliceDate, point);
-      wrote = 1;
-      updated += 1;
-      updatedProductIds.push(productKey);
-    }
+    updated += 1;
+    updatedProductIds.push(productKey);
     logModuleInfo("slice-compensation", "compensating group refetch result", {
       konkName,
       productKey,
       kind: "group",
       stock: point.stock,
       price: point.price,
-      updated: wrote === 1,
+      updated: true,
     });
   }
+
+  const leftovers = await collectSkusInvalidOrMissingDayPoints({
+    konkName,
+    sliceDate,
+    skus: trackedSkus,
+  });
 
   if (leftovers.length > 0) {
     const leftoverOutcome = await runGroupSliceLeftoverProductPages({

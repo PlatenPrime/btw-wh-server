@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import type { BrowserCheerio } from "../../../utils/cheerioTypes.js";
 import { decodeHtmlEntities } from "../../../utils/decode-html-entities/decodeHtmlEntities.js";
 import { resolveHrefAgainstBase } from "../../../utils/resolve-href-against-base/resolveHrefAgainstBase.js";
+import { parsePartymallPriceText } from "../../utils/parse-partymall-price-text/parsePartymallPriceText.js";
 
 export type PartymallGroupPageProduct = {
   productId: string;
@@ -34,18 +35,10 @@ function pickTitle($card: BrowserCheerio): string {
   return decodeHtmlEntities(raw).replace(/\s+/g, " ").trim();
 }
 
-function parseListingPriceText(raw: string): number | null {
-  const normalized = raw.replace(/\s+/g, " ").replace(",", ".").trim();
-  const match = normalized.match(/(\d+(?:\.\d+)?)/);
-  if (!match?.[1]) {
-    return null;
-  }
-  const value = parseFloat(match[1]);
-  return Number.isFinite(value) ? value : null;
-}
-
 function pickListingPrice($card: BrowserCheerio): number {
-  const parsed = parseListingPriceText($card.find(".ds-module-price .ds-price-new").first().text());
+  const parsed = parsePartymallPriceText(
+    $card.find(".ds-module-price .ds-price-new").first().text(),
+  );
   return parsed === null ? -1 : parsed;
 }
 

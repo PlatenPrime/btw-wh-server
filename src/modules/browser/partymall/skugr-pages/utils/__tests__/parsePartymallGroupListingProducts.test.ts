@@ -102,6 +102,24 @@ describe("parsePartymallGroupListingProducts", () => {
     });
   });
 
+  it("parses thousand-separated storefront price", () => {
+    const html = listingHtml(
+      card({
+        productId: "2619",
+        href: "/expensive",
+        title: "Expensive",
+        imageSrc: "/image/e.webp",
+        price: "2 619.76 грн",
+        stockHtml: `<div class="ds-module-stock green-text">В наявності: <span>3</span></div>`,
+      }),
+    );
+    const $ = cheerio.load(html);
+    expect(parsePartymallGroupListingProducts($, BASE).get("2619")).toMatchObject({
+      stock: 3,
+      price: 2619.76,
+    });
+  });
+
   it("ignores wholesale discount block and parses comma price", () => {
     const html = listingHtml(`<div class="ds-module-item" data-pid="88">
       <div class="ds-module-img-box"><img src="/image/w.webp" alt="Wholesale" /></div>

@@ -1,12 +1,12 @@
-import { isInvalidSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import { Skugr } from "../../skugrs/models/Skugr.js";
+import { collectSkusMissingDayPoints } from "./collectSkusMissingDayPoints.js";
 import { fetchGroupSliceCardsWithRetry } from "./fetchGroupSliceCardsWithRetry.js";
 import { fillSkugrFromGroupSliceCards } from "./fillSkugrFromGroupSliceCards.js";
 import { groupSliceAbortReasonFromError } from "./groupSliceAbortReason.js";
-import { indexGroupSliceCardsBySkuProductId } from "./indexGroupSliceCardsBySkuProductId.js";
+import { recountGroupSliceCountersFromDayPoints } from "./recountGroupSliceCountersFromDayPoints.js";
 import { runGroupSliceLeftoverProductPages } from "./runGroupSliceLeftoverProductPages.js";
-import { upsertDayPoint } from "./skuSliceMonthStore.js";
+import { writeGroupSliceListingPoints } from "./writeGroupSliceListingPoints.js";
 import { Sku } from "../../skus/models/Sku.js";
 
 type SkuRow = {
@@ -30,7 +30,8 @@ function throwIfAborted(signal?: AbortSignal): void {
 }
 
 /**
- * Ручной group-срез одной группы: retry листинга, fill, leftover — страница товара.
+ * Ручной group-срез одной группы: retry листинга, fill, точки листинга сразу,
+ * leftover SKU без точки дня — страница товара.
  */
 export async function runGroupSkuSliceForSkugrTodayUtil(args: {
   konkName: string;
@@ -45,8 +46,8 @@ export async function runGroupSkuSliceForSkugrTodayUtil(args: {
   const { konkName, sliceDate, skugrId, groupUrl, counters, signal, onProgress } = args;
   const log = createLogger({ module: "sku-slices", konkName });
   throwIfAborted(signal);
+  const invalidBase = counters.invalid;
 
-  let found = new Map<string, { stock: number; price: number }>();
   const url = groupUrl.trim();
   if (!url) {
     log.warn({ skugrId }, "skugr group slice skip: empty url");
@@ -58,7 +59,7 @@ export async function runGroupSkuSliceForSkugrTodayUtil(args: {
       if (skugr) {
         await fillSkugrFromGroupSliceCards(skugr, cards);
       }
-      found = indexGroupSliceCardsBySkuProductId(konkName, cards);
+      await writeGroupSliceListingPoints({ konkName, sliceDate, cards });
     } catch (err) {
       const reason = groupSliceAbortReasonFromError(err);
       counters.errors += 1;
@@ -87,43 +88,45 @@ export async function runGroupSkuSliceForSkugrTodayUtil(args: {
   const progressTotal = Math.max(withPid.length, 1);
   onProgress?.(0, progressTotal, "Starting skugr group listing scrape");
 
-  const leftovers: SkuRow[] = [];
-  for (let i = 0; i < withPid.length; i++) {
-    throwIfAborted(signal);
-    const sku = withPid[i]!;
-    const productKey = (sku.productId ?? "").trim();
-    const point = found.get(productKey);
-    if (point) {
-      await upsertDayPoint(konkName, productKey, sliceDate, point);
-      if (isInvalidSliceStockResult(point)) {
-        counters.invalid += 1;
-      } else {
-        counters.count += 1;
-      }
-      onProgress?.(i + 1, progressTotal, `SKU ${i + 1}/${withPid.length}`);
-      continue;
-    }
-    leftovers.push(sku);
-  }
-
-  if (leftovers.length === 0) {
-    return;
-  }
-
-  const leftoverRows = leftovers.map((sku) => ({
-    _id: sku._id ?? { toString: () => "" },
-    productId: sku.productId,
-    url: sku.url,
-  }));
-  const leftoverOutcome = await runGroupSliceLeftoverProductPages({
+  const leftovers = await collectSkusMissingDayPoints({
     konkName,
     sliceDate,
-    leftovers: leftoverRows.filter((row) => row._id.toString() !== ""),
-    counters,
-    writeMinusOne: true,
+    skus: withPid,
   });
-  if (leftoverOutcome.abortReason) {
-    return;
+
+  if (leftovers.length > 0) {
+    const leftoverRows = leftovers.map((sku) => ({
+      _id: sku._id ?? { toString: () => "" },
+      productId: sku.productId,
+      url: sku.url,
+    }));
+    const leftoverOutcome = await runGroupSliceLeftoverProductPages({
+      konkName,
+      sliceDate,
+      leftovers: leftoverRows.filter((row) => row._id.toString() !== ""),
+      counters,
+      writeMinusOne: true,
+    });
+    if (leftoverOutcome.abortReason) {
+      await recountGroupSliceCountersFromDayPoints({
+        konkName,
+        sliceDate,
+        catalog: withPid,
+        counters,
+        invalidBase,
+        missingPointsAsErrors: false,
+      });
+      return;
+    }
   }
+
+  await recountGroupSliceCountersFromDayPoints({
+    konkName,
+    sliceDate,
+    catalog: withPid,
+    counters,
+    invalidBase,
+    missingPointsAsErrors: false,
+  });
   onProgress?.(withPid.length, progressTotal, `SKU ${withPid.length}/${withPid.length}`);
 }
