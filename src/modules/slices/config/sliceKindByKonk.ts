@@ -8,6 +8,7 @@ export type SliceKind = "sku" | "group";
  */
 export const SLICE_KIND_BY_KONK: Readonly<Record<string, SliceKind>> = {
   partymall: "group",
+  svbum: "group",
 };
 
 export function resolveSliceKind(konkName: string): SliceKind {

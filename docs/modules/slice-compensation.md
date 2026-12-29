@@ -12,7 +12,7 @@
 | ----------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | **SkuSliceMonth** | invalid stock/price по правилам SKU | sku-konk: `getSkuStockDataUtil`; group-konk: листинг групп пишет invalid сразу, leftover — страница товара | если ответ не полный `-1/-1` |
 
-Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 12:00 и ручной POST по этим `konkName` дают пустую очередь). Balun и dojdevik в primary sku-cron тоже не входят. Air в primary cron остаётся: при idle он пишет `-1/-1`, клиент дозаполняет.
+Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 10:30 и ручной POST по этим `konkName` дают пустую очередь). Balun и dojdevik в primary sku-cron тоже не входят. Air в primary cron остаётся: при idle он пишет `-1/-1`, клиент дозаполняет.
 
 ## Связи
 
@@ -26,7 +26,7 @@ SKU: upsert дня в `SkuSliceMonth.days.YYYY-MM-DD` — без перезап�
 
 ## Параллелизм
 
-В cron-tick и ручном запуске sku-konk идут очередью SKU, group-konk — переобходом групп конкурента, где есть invalid productId дня (не только sliced). После листинга тот же fill, что у ночного group-среза, и сразу запись точек invalid SKU с листинга, кроме полного `-1/-1`. После обхода leftover — invalid SKU, у которых точка дня всё ещё недостоверна или отсутствует; они добираются страницей товара и пишутся только если ответ не полный `-1/-1`. Листинг группы ретраится трижды; неоткрывшиеся группы после прогона уходят в Telegram отдельным сообщением (konk, количество, список). Сбой TG не валит компенсацию. Внутри run обход **последовательный**. Пауза sku — jitter следующего item (air дольше дефолта); group listing — `groupSlicePage` между страницами и между группами; leftover product page — паузы sku-среза. Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 12:00, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
+В cron-tick и ручном запуске sku-konk идут очередью SKU, group-konk — переобходом групп конкурента, где есть invalid productId дня (не только sliced). После листинга тот же fill, что у ночного group-среза, и сразу запись точек invalid SKU с листинга, кроме полного `-1/-1`. После обхода leftover — invalid SKU, у которых точка дня всё ещё недостоверна или отсутствует; они добираются страницей товара и пишутся только если ответ не полный `-1/-1`. Листинг группы ретраится трижды; неоткрывшиеся группы после прогона уходят в Telegram отдельным сообщением (konk, количество, список). Сбой TG не валит компенсацию. Внутри run обход **последовательный**. Пауза sku — jitter следующего item (air дольше дефолта); group listing — `groupSlicePage` между страницами и между группами; leftover product page — паузы sku-среза. Process-wide lock не даёт двум compensation run идти одновременно: если ручной `slice-compensation.run` ещё жив в 10:30, cron-тик skip. По каждой позиции в лог пишется start/done цикла и результат refetch (`stock`, `price`, `updated`).
 
 ## Ключевые файлы
 
@@ -37,8 +37,8 @@ SKU: upsert дня в `SkuSliceMonth.days.YYYY-MM-DD` — без перезап�
 
 ## Cron
 
-- **Задача:** refetch для `sliceDate` текущего дня; Telegram-отчёт через `cron/analytics-notifications` с меткой прохода `12:00`.
-- Schedule: `0 0 12 * * *` Europe/Kiev. Очередь — invalid / `-1` точки текущего дня. Внеочередной добор — ручной `slice-compensation.run`.
+- **Задача:** refetch для `sliceDate` текущего дня; Telegram-отчёт через `cron/analytics-notifications` с меткой прохода `10:30`.
+- Schedule: `0 30 10 * * *` Europe/Kiev. Очередь — invalid / `-1` точки текущего дня. Внеочередной добор — ручной `slice-compensation.run`.
 
 ## HTTP
 

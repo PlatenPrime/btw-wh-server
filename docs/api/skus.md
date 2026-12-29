@@ -66,7 +66,7 @@
 
 ### GET `/api/skus/id/:id/stock`
 
-Получение остатка и цены товара по SKU. По id загружается SKU из коллекции; по полю `konkName` выбирается утилита скрапинга (air, yumi, yumin, sharte, perfect, svbum, partymall), которая запрашивает данные по `url` SKU. Ответ всегда в формате `{ stock, price }`. Для partymall `stock` — витринное число упаковок, `price` — цена упаковки. Это live-опрос сайта конкурента, не данные из срезов. Для idle `air` сервер к витрине не ходит: исход `-1/-1` → 404. Inactive `balun` / `dojdevik` — 400. Дозаполнение срезов — client-ingestion в [sku-slices](sku-slices.md).
+Получение остатка и цены товара по SKU. По id загружается SKU из коллекции; по полю `konkName` выбирается утилита скрапинга (air, yumi, yumin, sharte, perfect, svbum, partymall), которая запрашивает данные по `url` SKU. Ответ всегда в формате `{ stock, price }`. Для partymall `stock` — витринное число упаковок, `price` — цена упаковки. Для svbum `stock` — штуки, `price` — цена за штуку. Это live-опрос сайта конкурента, не данные из срезов. Для idle `air` сервер к витрине не ходит: исход `-1/-1` → 404. Inactive `balun` / `dojdevik` — 400. Дозаполнение срезов — client-ingestion в [sku-slices](sku-slices.md).
 
 **Доступ:** checkAuth + checkRoles(ADMIN).
 

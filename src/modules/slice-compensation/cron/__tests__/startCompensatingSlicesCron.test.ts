@@ -68,11 +68,11 @@ describe("startCompensatingSlicesCron", () => {
     clearCompensatingRunsForTests();
   });
 
-  it("creates a single CronJob at 12:00 Kiev", () => {
+  it("creates a single CronJob at 10:30 Kiev", () => {
     startCompensatingSlicesCron();
 
     expect(mockedCronJob).toHaveBeenCalledWith(
-      "0 0 12 * * *",
+      "0 30 10 * * *",
       expect.any(Function),
       null,
       true,
@@ -80,7 +80,7 @@ describe("startCompensatingSlicesCron", () => {
     );
     expect(mockedCronJob).toHaveBeenCalledTimes(1);
     expect(mockedCronJob).not.toHaveBeenCalledWith(
-      "0 30 10 * * *",
+      "0 0 12 * * *",
       expect.anything(),
       expect.anything(),
       expect.anything(),
@@ -95,7 +95,7 @@ describe("startCompensatingSlicesCron", () => {
     );
   });
 
-  it("runs sku compensation on 12:00 tick with pass label", async () => {
+  it("runs sku compensation on 10:30 tick with pass label", async () => {
     startCompensatingSlicesCron();
     expect(cronCallbacks[0]).toBeDefined();
     await cronCallbacks[0]!();
@@ -104,7 +104,7 @@ describe("startCompensatingSlicesCron", () => {
     const skuDate = vi.mocked(runCompensatingSkuSlices).mock.calls[0]![0];
     expect(skuDate).toBeInstanceOf(Date);
     expect(formatCompensatingSlicesReport).toHaveBeenCalledWith(
-      expect.objectContaining({ pass: "12:00" }),
+      expect.objectContaining({ pass: "10:30" }),
     );
     expect(sendCronAnalyticsReport).toHaveBeenCalledWith("compensating report");
     expect(notifyFailedGroupSliceGroups).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("startCompensatingSlicesCron", () => {
 
     expect(runCompensatingSkuSlices).not.toHaveBeenCalled();
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      { pass: "12:00" },
+      { pass: "10:30" },
       "compensating slices skipped: previous run still active",
     );
   });

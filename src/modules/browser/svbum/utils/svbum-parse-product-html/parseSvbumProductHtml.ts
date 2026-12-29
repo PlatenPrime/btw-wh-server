@@ -1,40 +1,22 @@
 import * as cheerio from "cheerio";
 import type { BrowserCheerio, BrowserCheerioAPI } from "../../../utils/cheerioTypes.js";
-import { toMoney } from "../../../utils/to-money/toMoney.js";
-import { extractSvbumPackCount } from "../svbum-pack-count/extractSvbumPackCount.js";
+import { collectSvbumPackOffers } from "../svbum-collect-pack-offers/collectSvbumPackOffers.js";
+import { parseSvbumAttrNumber } from "../svbum-html-attrs/parseSvbumAttrNumber.js";
+import { parseSvbumPriceNew } from "../svbum-html-attrs/parseSvbumPriceNew.js";
 import type { SvbumProductInfo } from "../svbum-product-types/svbumProductInfo.js";
 import { SVBUM_NEGATIVE_OUTCOME } from "../svbum-product-types/svbumProductInfo.js";
-
-type PackOffer = {
-  packSize: number;
-  qty: number;
-  perPiece: number;
-};
-
-function parseAttrNumber(raw: string | undefined): number | null {
-  if (raw === undefined || raw === "") {
-    return null;
-  }
-  const value = parseFloat(raw);
-  if (!Number.isFinite(value)) {
-    return null;
-  }
-  return value;
-}
-
-function parseUnitPrice($el: BrowserCheerio): number | null {
-  const special = parseAttrNumber($el.attr("data-special"));
-  if (special !== null) {
-    return special;
-  }
-  return parseAttrNumber($el.attr("data-price"));
-}
+import { resolveSvbumPackStockPrice } from "../svbum-resolve-stock-price/resolveSvbumPackStockPrice.js";
+import { resolveSvbumSimpleStockPrice } from "../svbum-resolve-stock-price/resolveSvbumSimpleStockPrice.js";
 
 function withMeta(
   result: { stock: number; price: number },
   title: string,
   artikul: string | undefined,
 ): SvbumProductInfo {
+  if (result.stock === -1 && result.price === -1) {
+    return SVBUM_NEGATIVE_OUTCOME;
+  }
+
   let out: SvbumProductInfo = result;
   if (title.length > 0) {
     out = { ...out, title };
@@ -63,84 +45,16 @@ function extractSvbumArtikul($: BrowserCheerioAPI): string | undefined {
   return found;
 }
 
-function parseOptionOffers($: BrowserCheerioAPI, $product: BrowserCheerio): PackOffer[] {
-  const offers: PackOffer[] = [];
-  const inputs = $product.find(".product-options-list input[type='radio'][data-option-quantity]");
-
-  inputs.each((_, el) => {
-    const $input = $(el);
-    const qty = parseAttrNumber($input.attr("data-option-quantity"));
-    if (qty === null || qty < 0 || !Number.isInteger(qty)) {
-      return;
-    }
-
-    const unitPrice = parseUnitPrice($input);
-    if (unitPrice === null) {
-      return;
-    }
-
-    const name = $input.closest("label").find(".product-option--name").first().text();
-    const packSize = extractSvbumPackCount(name) ?? 1;
-    offers.push({
-      packSize,
-      qty,
-      perPiece: unitPrice / packSize,
-    });
-  });
-
-  return offers;
-}
-
-function parseFromOptions(
-  offers: PackOffer[],
-  title: string,
-  artikul: string | undefined,
-): SvbumProductInfo {
-  if (offers.length === 0) {
-    return SVBUM_NEGATIVE_OUTCOME;
-  }
-
-  const inStock = offers.filter((offer) => offer.qty > 0);
-  const priced = inStock.length > 0 ? inStock : offers;
-  const price = toMoney(Math.min(...priced.map((offer) => offer.perPiece)));
-  const stock = inStock.reduce((sum, offer) => sum + offer.qty * offer.packSize, 0);
-
-  return withMeta({ stock, price }, title, artikul);
-}
-
 function parseSimpleProduct(
   $product: BrowserCheerio,
   title: string,
   artikul: string | undefined,
 ): SvbumProductInfo {
-  const qty = parseAttrNumber(
+  const qty = parseSvbumAttrNumber(
     $product.find("input[data-product-quantity]").first().attr("data-product-quantity"),
   );
-  if (qty === null || qty < 0 || !Number.isInteger(qty)) {
-    return SVBUM_NEGATIVE_OUTCOME;
-  }
-
-  const $priceNew = $product.find(".product-control-price .price-new").first();
-  const special = parseAttrNumber($priceNew.find("[data-special]").first().attr("data-special"));
-  const regular = parseAttrNumber($priceNew.find("[data-price]").first().attr("data-price"));
-  const unitPrice = special ?? regular;
-  if (unitPrice === null) {
-    return SVBUM_NEGATIVE_OUTCOME;
-  }
-
-  const packCount = extractSvbumPackCount(title);
-  if (packCount !== null && packCount > 0) {
-    return withMeta(
-      {
-        stock: qty * packCount,
-        price: toMoney(unitPrice / packCount),
-      },
-      title,
-      artikul,
-    );
-  }
-
-  return withMeta({ stock: qty, price: toMoney(unitPrice) }, title, artikul);
+  const unitPrice = parseSvbumPriceNew($product.find(".product-control-price").first());
+  return withMeta(resolveSvbumSimpleStockPrice({ qty, unitPrice, title }), title, artikul);
 }
 
 /**
@@ -160,9 +74,12 @@ export function parseSvbumProductHtml(html: string): SvbumProductInfo {
 
   const title = $("h1.page-title").first().text().trim();
   const artikul = extractSvbumArtikul($);
-  const offers = parseOptionOffers($, $product);
-  if (offers.length > 0) {
-    return parseFromOptions(offers, title, artikul);
+  const $optionInputs = $product.find(
+    ".product-options-list input[type='radio'][data-option-quantity]",
+  );
+  if ($optionInputs.length > 0) {
+    const offers = collectSvbumPackOffers($optionInputs, $);
+    return withMeta(resolveSvbumPackStockPrice(offers), title, artikul);
   }
 
   return parseSimpleProduct($product, title, artikul);

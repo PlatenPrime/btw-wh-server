@@ -102,9 +102,9 @@ describe("parseSvbumProductHtml", () => {
     expect(result).toMatchObject({ stock: 2, price: 61 });
   });
 
-  it("page-3-sale: min per-piece among in-stock, stock is sum of pieces", () => {
+  it("page-3-sale: smallest-pack unit price, stock is sum of pieces", () => {
     const result = parseSvbumProductHtml(readFixture("product-page-3-sale.txt"));
-    expect(result).toMatchObject({ stock: 300, price: 3.93 });
+    expect(result).toMatchObject({ stock: 300, price: 4.72 });
   });
 
   it("page-4-soldout: stock 0, per-piece from OOS pack", () => {
@@ -133,10 +133,10 @@ describe("parseSvbumProductHtml", () => {
         ],
       }),
     );
-    expect(result).toMatchObject({ stock: 300, price: 3.93 });
+    expect(result).toMatchObject({ stock: 300, price: 4.72 });
   });
 
-  it("mixed in-stock/OOS: min and sum only over in-stock packs", () => {
+  it("mixed in-stock/OOS: smallest-pack price, stock sums all packs", () => {
     const result = parseSvbumProductHtml(
       optionsProductHtml({
         title: "Латексні кульки",
@@ -147,6 +147,38 @@ describe("parseSvbumProductHtml", () => {
       }),
     );
     expect(result).toMatchObject({ stock: 100, price: 4.72 });
+  });
+
+  it("smallest pack OOS still sets unit price; stock comes from larger packs", () => {
+    const result = parseSvbumProductHtml(
+      optionsProductHtml({
+        title: "Латексні кульки",
+        options: [
+          { name: "упаковка (10шт)", qty: "0", price: "144.6000" },
+          { name: "упаковка (50шт)", qty: "4", price: "589.4000" },
+        ],
+      }),
+    );
+    expect(result).toMatchObject({ stock: 200, price: 14.46 });
+  });
+
+  it("option radios without valid qty/price do not fall back to simple card", () => {
+    const html = `<!DOCTYPE html><html><body>
+<h1 class="page-title">Broken options</h1>
+<div id="product">
+  <div class="product-options-list">
+    <label>
+      <input type="radio" data-option-quantity="bad" data-price="10" />
+      <span class="product-option--name">упаковка (10шт)</span>
+    </label>
+  </div>
+  <div class="product-control-price">
+    <span class="price-new"><span data-price="11.77" class="calc-price">11.77</span></span>
+  </div>
+  <input type="hidden" data-product-quantity="43" />
+</div>
+</body></html>`;
+    expect(parseSvbumProductHtml(html)).toEqual(SVBUM_NEGATIVE_OUTCOME);
   });
 
   it("simple sale uses data-special from price-new", () => {
@@ -177,5 +209,54 @@ describe("parseSvbumProductHtml", () => {
 
   it("returns -1,-1 for empty HTML", () => {
     expect(parseSvbumProductHtml("")).toEqual(SVBUM_NEGATIVE_OUTCOME);
+  });
+
+  it("returns -1,-1 for non-string HTML", () => {
+    expect(parseSvbumProductHtml(null as unknown as string)).toEqual(SVBUM_NEGATIVE_OUTCOME);
+  });
+
+  it("reads artikul from li text when strong is missing", () => {
+    const html = `<!DOCTYPE html><html><body>
+<h1 class="page-title">Item</h1>
+<ul><li>Артикул: ABC-1</li></ul>
+<div id="product">
+  <div class="product-control-price">
+    <span class="price-new"><span data-price="10" class="calc-price">10</span></span>
+  </div>
+  <input type="hidden" data-product-quantity="2" />
+</div>
+</body></html>`;
+    expect(parseSvbumProductHtml(html)).toMatchObject({
+      stock: 2,
+      price: 10,
+      artikul: "ABC-1",
+    });
+  });
+
+  it("omits empty title from the result", () => {
+    const html = `<!DOCTYPE html><html><body>
+<h1 class="page-title"></h1>
+<div id="product">
+  <div class="product-control-price">
+    <span class="price-new"><span data-price="10" class="calc-price">10</span></span>
+  </div>
+  <input type="hidden" data-product-quantity="2" />
+</div>
+</body></html>`;
+    expect(parseSvbumProductHtml(html)).toEqual({ stock: 2, price: 10 });
+  });
+
+  it("ignores empty artikul labels", () => {
+    const html = `<!DOCTYPE html><html><body>
+<h1 class="page-title">Item</h1>
+<ul><li>Артикул:</li><li>Цвет: красный</li></ul>
+<div id="product">
+  <div class="product-control-price">
+    <span class="price-new"><span data-price="10" class="calc-price">10</span></span>
+  </div>
+  <input type="hidden" data-product-quantity="2" />
+</div>
+</body></html>`;
+    expect(parseSvbumProductHtml(html).artikul).toBeUndefined();
   });
 });

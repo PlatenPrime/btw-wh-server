@@ -26,12 +26,12 @@
 
 ## Связи между модулями
 
-- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect, svbum) страницами товаров. Partymall live остаётся страницей товара; ночной и компенсирующий срез partymall идут листингом товарных групп. При idle Air сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML. Balun и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/balun/dojdevik выключена.
+- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect) страницами товаров. Svbum и partymall live остаются страницей товара; ночной и компенсирующий срез этих konk идут листингом товарных групп. При idle Air сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML. Balun и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/balun/dojdevik выключена.
 - **analogs / analog-slices:** удалены из продукта (2026-11-07).
 - **btrade-slices / arts / dels / defs:** остатки sharik через bulk `product_rests` (`actualQuantity` для live, `sliceQuantity` для daily btrade-slice).
 - **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` с сервера не ходит — client-ingest. Balun/dojdevik listing не вызывается.
 - **grabo-skus:** полный обход каталога производителя Grabo (sitemap → категории → карточки) через `browser/grabo`.
-- **slice-compensation:** sku-konk — повторный опрос через stock-утилиты SKU; group-konk (сейчас partymall) — переобход листингов групп с invalid точками. Air, balun и dojdevik из compensation исключены.
+- **slice-compensation:** sku-konk — повторный опрос через stock-утилиты SKU; group-konk (`partymall`, `svbum`) — переобход листингов групп с invalid точками. Air, balun и dojdevik из compensation исключены.
 
 ## Концепции и принятые решения
 
@@ -69,11 +69,11 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 ### Svbum: цена за штуку с карточки OpenCart
 
-Источник — HTML главной карточки `sviatobum.ua` (`#product` + `h1.page-title`). JSON-LD не используется: на скидке он отдаёт старую цену выбранного по умолчанию варианта, на soldout врёт `InStock`. Блоки рекомендаций игнорируются.
+Источник live и leftover — HTML главной карточки `sviatobum.ua` (`#product` + `h1.page-title`). JSON-LD не используется: на скидке он отдаёт старую цену выбранного по умолчанию варианта, на soldout врёт `InStock`. Блоки рекомендаций игнорируются. Листинг group-среза читает те же величины с карточек категории, без захода на страницу товара.
 
-Если на карточке есть radio-варианты упаковки (`упаковка (Nшт)`), цена — минимум цены за штуку среди вариантов с остатком > 0, остаток — сумма `qty пачек × N` по тем же in-stock вариантам. Если все варианты OOS — stock `0`, цена с самого дешёвого OOS. Без вариантов: `data-product-quantity` и `.price-new` (`data-special` иначе `data-price`); фасовка `N шт` из заголовка делит цену и умножает остаток, только когда вариантов нет.
+Если есть radio-варианты упаковки (`упаковка (Nшт)`), цена — цена за штуку самой мелкой фасовки, даже если она OOS; остаток — сумма `qty пачек × N` по всем разобранным вариантам. Без вариантов: `data-product-quantity` и `.price-new` (`data-special` иначе `data-price`); фасовка `N шт` из заголовка делит цену и умножает остаток, только когда вариантов нет. Карточка, страница товара и live отдают одни и те же штучные значения.
 
-`getSvbumStockData` ходит через `fetchPageHtml` с `konkName: "svbum"` — транспорт можно сменить через `BROWSER_TRANSPORT_BY_KONK` без правки кода. Обход товарных групп (`getSvbumGroupPagesProducts`) тем же транспортом: карточки `li.product-layout`, `productId` с `button[data-p_id]`; пагинация по `rel=next` или «Вперед», query-фильтр `ocf` с первой страницы группы мержится на следующие (сайт его выкидывает из `rel=next`). Гайд для UI: [frontend: svbum](../frontend/svbum.md).
+`getSvbumStockData` ходит через `fetchPageHtml` с `konkName: "svbum"` — транспорт можно сменить через `BROWSER_TRANSPORT_BY_KONK` без правки кода. Обход товарных групп (`getSvbumGroupPagesProducts` для fill, `getSvbumGroupSliceCards` для среза) тем же транспортом: карточки `li.product-layout`, `productId` с `button[data-p_id]`; пагинация по `rel=next` или «Вперед», query-фильтр `ocf` с первой страницы группы мержится на следующие (сайт его выкидывает из `rel=next`). Fill берёт только identity; срез дополнительно читает остаток и цену. Неразобранные stock/price на листинге дают `-1/-1`, identity для fill сохраняется. Гайд для UI: [frontend: svbum](../frontend/svbum.md).
 
 ### Partymall: OpenCart / oct_deals (partymall.ua)
 

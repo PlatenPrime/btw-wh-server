@@ -60,7 +60,7 @@
 
 **Запрос:** query `link` — полный URL страницы товара на сайте СвятоБум (sviatobum.ua).
 
-**Ответ 200:** `{ message: string, data: { stock: number, price: number, title?: string } }`.
+**Ответ 200:** `{ message: string, data: { stock: number, price: number, title?: string } }`. `stock` — штуки, `price` — цена за штуку.
 
 **Ответ 404:** `{ message: string }` — товар не найден или данные недоступны (`stock: -1`, `price: -1`).
 
