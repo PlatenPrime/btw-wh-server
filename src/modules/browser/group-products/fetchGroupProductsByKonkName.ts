@@ -5,6 +5,7 @@ import { getSvbumGroupPagesProducts } from "../svbum/group-pages/utils/getSvbumG
 import { getYumiGroupPagesProducts } from "../yumi/group-pages/utils/getYumiGroupPagesProducts.js";
 import { getYuminGroupPagesProducts } from "../yumin/group-pages/utils/getYuminGroupPagesProducts.js";
 import { getPartymallGroupPagesProducts } from "../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js";
+import { getBalun2027GroupPagesProducts } from "../balun2027/group-pages/utils/getBalun2027GroupPagesProducts.js";
 import type { FetchGroupProductsInput, GroupBrowserProduct } from "./types.js";
 
 type GroupPageProductRow = Pick<GroupBrowserProduct, keyof GroupBrowserProduct>;
@@ -64,6 +65,8 @@ export async function fetchGroupProductsByKonkName(
       return fetchGroupPagesProductsVia(input, getSvbumGroupPagesProducts);
     case "partymall":
       return fetchGroupPagesProductsVia(input, getPartymallGroupPagesProducts);
+    case "balun2027":
+      return fetchGroupPagesProductsVia(input, getBalun2027GroupPagesProducts);
     default:
       throw new UnsupportedKonkForGroupProductsError(konkName);
   }

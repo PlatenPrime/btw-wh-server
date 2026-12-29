@@ -68,7 +68,7 @@ describe("runCompensatingSkuSlices", () => {
     vi.mocked(upsertDayPoint).mockResolvedValue(undefined);
     vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
       select: vi.fn().mockReturnValue({
-        lean: vi.fn().mockResolvedValue([{ konkName: "air" }]),
+        lean: vi.fn().mockResolvedValue([{ konkName: "perfect" }]),
       }),
     } as never);
   });
@@ -134,7 +134,7 @@ describe("runCompensatingSkuSlices", () => {
       "slice-compensation",
       "compensating sku refetch result",
       {
-        konkName: "air",
+        konkName: "perfect",
         productKey: "P1",
         kind: "sku",
         stock: -1,
@@ -152,7 +152,7 @@ describe("runCompensatingSkuSlices", () => {
     const r = await runCompensatingSkuSlices(sliceDate);
 
     expect(r).toEqual({ refetched: 1, updated: 1 });
-    expect(upsertDayPoint).toHaveBeenCalledWith("air", "P1", sliceDate, {
+    expect(upsertDayPoint).toHaveBeenCalledWith("perfect", "P1", sliceDate, {
       stock: 5,
       price: -1,
     });
@@ -160,7 +160,7 @@ describe("runCompensatingSkuSlices", () => {
       "slice-compensation",
       "compensating sku refetch result",
       {
-        konkName: "air",
+        konkName: "perfect",
         productKey: "P1",
         kind: "sku",
         stock: 5,
@@ -181,7 +181,7 @@ describe("runCompensatingSkuSlices", () => {
     expect(logModuleInfo).toHaveBeenCalledWith(
       "slice-compensation",
       "compensating sku refetch empty",
-      { konkName: "air", productKey: "P1", kind: "sku" },
+      { konkName: "perfect", productKey: "P1", kind: "sku" },
     );
   });
 
@@ -211,23 +211,23 @@ describe("runCompensatingSkuSlices", () => {
   it("filters by konkName option", async () => {
     vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
       select: vi.fn().mockReturnValue({
-        lean: vi.fn().mockResolvedValue([{ konkName: "air" }, { konkName: "balun" }]),
+        lean: vi.fn().mockResolvedValue([{ konkName: "perfect" }, { konkName: "balun" }]),
       }),
     } as never);
     mockDayMap({ P1: { stock: -1, price: -1 } });
     mockSkuFindOne("sid1");
     vi.mocked(getSkuStockDataUtil).mockResolvedValue({ stock: 1, price: 2 });
 
-    await runCompensatingSkuSlices(sliceDate, { konkName: "air" });
+    await runCompensatingSkuSlices(sliceDate, { konkName: "perfect" });
 
-    expect(loadDayMapForKonk).toHaveBeenCalledWith("air", sliceDate);
+    expect(loadDayMapForKonk).toHaveBeenCalledWith("perfect", sliceDate);
     expect(loadDayMapForKonk).toHaveBeenCalledTimes(1);
   });
 
   it("aborts remaining queue on Prom 429 without writing the limited key", async () => {
     vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
       select: vi.fn().mockReturnValue({
-        lean: vi.fn().mockResolvedValue([{ konkName: "balun" }]),
+        lean: vi.fn().mockResolvedValue([{ konkName: "perfect" }]),
       }),
     } as never);
     mockDayMap({
@@ -282,5 +282,53 @@ describe("runCompensatingSkuSlices", () => {
       dayD: sliceDate,
       productIds: ["partymall-1064"],
     });
+  });
+
+  it("skips idle air and skip konks even when compensation exclude mock is empty", async () => {
+    vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi
+          .fn()
+          .mockResolvedValue([
+            { konkName: "air" },
+            { konkName: "yumi" },
+            { konkName: "balun" },
+            { konkName: "dojdevik" },
+          ]),
+      }),
+    } as never);
+    mockDayMap({ P1: { stock: -1, price: -1 } });
+
+    const r = await runCompensatingSkuSlices(sliceDate);
+
+    expect(r).toEqual({ refetched: 0, updated: 0 });
+    expect(getSkuStockDataUtil).not.toHaveBeenCalled();
+    expect(runCompensatingGroupSliceForKonk).not.toHaveBeenCalled();
+  });
+
+  it("routes balun2027 invalid keys to group listing compensation", async () => {
+    vi.mocked(SkuSliceDayMeta.find).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([{ konkName: "balun2027" }]),
+      }),
+    } as never);
+    mockDayMap({ "balun2027-55518": { stock: -1, price: -1 } });
+    vi.mocked(runCompensatingGroupSliceForKonk).mockResolvedValue({
+      refetched: 1,
+      updated: 1,
+      updatedProductIds: ["balun2027-55518"],
+      failedGroups: [],
+    });
+
+    const r = await runCompensatingSkuSlices(sliceDate);
+
+    expect(getSkuStockDataUtil).not.toHaveBeenCalled();
+    expect(runCompensatingGroupSliceForKonk).toHaveBeenCalledWith(
+      expect.objectContaining({
+        konkName: "balun2027",
+        invalidProductIds: ["balun2027-55518"],
+      }),
+    );
+    expect(r).toEqual({ refetched: 1, updated: 1 });
   });
 });

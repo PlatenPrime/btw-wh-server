@@ -37,7 +37,9 @@ import { ensureSkuSliceDayMeta, upsertSkuSliceDayMeta } from "./skuSliceDayMetaS
 import { loadDayPointsForProductIds, upsertDayPoint } from "./skuSliceMonthStore.js";
 import { throwIfInactiveCompetitor } from "../../slices/utils/inactiveCompetitorError.js";
 import { isGroupSliceKonk } from "../../slices/config/sliceKindByKonk.js";
+import { isAirIdleSkuSlice } from "../../slices/utils/isAirIdleSkuSlice.js";
 import { runGroupSkuSliceForKonkUtil } from "./runGroupSkuSliceForKonkUtil.js";
+import { writeAirIdleMinusOneDayPoints } from "./writeAirIdleMinusOneDayPoints.js";
 
 type SliceCounters = {
   count: number;
@@ -523,7 +525,15 @@ export async function runSkuSliceForKonkUtil(
   let abortReason: SkuSliceAbortReason | null;
   let failedGroups: FailedGroupSliceRef[] | undefined;
 
-  if (isAirSkuSliceChunkKonk(konkName)) {
+  if (isAirIdleSkuSlice(konkName)) {
+    const idle = await writeAirIdleMinusOneDayPoints({
+      konkName,
+      sliceDate,
+      withPid,
+    });
+    counters.invalid += idle.invalid;
+    abortReason = null;
+  } else if (isAirSkuSliceChunkKonk(konkName)) {
     abortReason = await runAirSkuSliceWithChunks({
       konkName,
       sliceDate,

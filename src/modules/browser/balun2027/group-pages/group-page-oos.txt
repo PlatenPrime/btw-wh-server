@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <a
+      id="uid_item_54665"
+      product_id="54665"
+      href="/folgovana-kulka-cyfra-1-blakytna-metalik-flexmetal-40100sm-1sht-00789/"
+      class="item item_avail_2"
+    >
+      <span class="img">
+        <img
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
+          data-src="d0c57209-15db-11ee-945b-00155dffa234.jpg"
+          alt="Фольгована кулька цифра 1"
+        />
+      </span>
+      <div class="h">Фольгована кулька цифра "1" блакитна металік Flexmetal 40"(100см) 1шт.</div>
+      <span class="inf">
+        <span class="price"><b is_money="">80.51</b> <span class="curr">грн</span></span>
+        <span class="avail_name avail_2">Очікується</span>
+      </span>
+      <span class="parameters">
+        <div class="parameter"><span>Код: <span>00789</span></span></div>
+      </span>
+    </a>
+    <div id="uid_pager">
+      <a href="/folgovani-kulky/kulky-cyfry/">1</a>
+      <a href="/folgovani-kulky/kulky-cyfry/?page=9" class="active">9</a>
+    </div>
+  </body>
+</html>

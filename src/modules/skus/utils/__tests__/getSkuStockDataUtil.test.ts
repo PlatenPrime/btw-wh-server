@@ -3,6 +3,7 @@ import { Sku } from "../../models/Sku.js";
 import { getAirStockData } from "../../../browser/air/utils/getAirStockData.js";
 import { getSvbumStockData } from "../../../browser/svbum/utils/getSvbumStockData.js";
 import { getPartymallStockData } from "../../../browser/partymall/utils/getPartymallStockData.js";
+import { getBalun2027StockData } from "../../../browser/balun2027/utils/getBalun2027StockData.js";
 
 vi.mock("../../../browser/air/utils/getAirStockData.js", () => ({
   getAirStockData: vi.fn(),
@@ -25,6 +26,9 @@ vi.mock("../../../browser/svbum/utils/getSvbumStockData.js", () => ({
 vi.mock("../../../browser/partymall/utils/getPartymallStockData.js", () => ({
   getPartymallStockData: vi.fn(),
 }));
+vi.mock("../../../browser/balun2027/utils/getBalun2027StockData.js", () => ({
+  getBalun2027StockData: vi.fn(),
+}));
 vi.mock("../maybeSetSkuArtikulIfEmpty.js", () => ({
   maybeSetSkuArtikulIfEmpty: vi.fn(),
 }));
@@ -35,6 +39,7 @@ import { maybeSetSkuArtikulIfEmpty } from "../maybeSetSkuArtikulIfEmpty.js";
 const mockGetAirStockData = vi.mocked(getAirStockData);
 const mockGetSvbumStockData = vi.mocked(getSvbumStockData);
 const mockGetPartymallStockData = vi.mocked(getPartymallStockData);
+const mockGetBalun2027StockData = vi.mocked(getBalun2027StockData);
 const mockMaybeSetSkuArtikulIfEmpty = vi.mocked(maybeSetSkuArtikulIfEmpty);
 
 describe("getSkuStockDataUtil", () => {
@@ -43,6 +48,7 @@ describe("getSkuStockDataUtil", () => {
     mockGetAirStockData.mockReset();
     mockGetSvbumStockData.mockReset();
     mockGetPartymallStockData.mockReset();
+    mockGetBalun2027StockData.mockReset();
     mockMaybeSetSkuArtikulIfEmpty.mockReset();
     mockMaybeSetSkuArtikulIfEmpty.mockResolvedValue(undefined);
   });
@@ -161,5 +167,24 @@ describe("getSkuStockDataUtil", () => {
       "https://partymall.ua/vozdushnyje-shary-pastjel-bjelyj-10-25-sm-gemar",
     );
     expect(result).toEqual({ stock: 23, price: 170.04 });
+  });
+
+  it("calls getBalun2027StockData for balun2027", async () => {
+    mockGetBalun2027StockData.mockResolvedValue({ stock: 189, price: 32.14 });
+
+    const sku = await Sku.create({
+      konkName: "balun2027",
+      prodName: "p",
+      productId: "balun2027-55282",
+      title: "Item",
+      url: "https://balun.ua/folgovana-kulka-figura-vedmedyk/",
+    });
+
+    const result = await getSkuStockDataUtil(sku._id.toString());
+
+    expect(mockGetBalun2027StockData).toHaveBeenCalledWith(
+      "https://balun.ua/folgovana-kulka-figura-vedmedyk/",
+    );
+    expect(result).toEqual({ stock: 189, price: 32.14 });
   });
 });

@@ -6,6 +6,7 @@ import { getSharteStockData } from "../../browser/sharte/utils/getSharteStockDat
 import { getPerfectStockData } from "../../browser/perfect/utils/getPerfectStockData.js";
 import { getSvbumStockData } from "../../browser/svbum/utils/getSvbumStockData.js";
 import { getPartymallStockData } from "../../browser/partymall/utils/getPartymallStockData.js";
+import { getBalun2027StockData } from "../../browser/balun2027/utils/getBalun2027StockData.js";
 import { maybeSetSkuArtikulIfEmpty } from "./maybeSetSkuArtikulIfEmpty.js";
 import { isInactiveCompetitor } from "../../slices/config/inactiveCompetitors.js";
 
@@ -30,6 +31,7 @@ const KONK_STOCK_GETTERS: Record<string, StockDataFn> = {
   perfect: getPerfectStockData,
   svbum: getSvbumStockData,
   partymall: getPartymallStockData,
+  balun2027: getBalun2027StockData,
 };
 
 /**

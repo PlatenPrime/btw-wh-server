@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <a
+      id="uid_item_57010"
+      product_id="57010"
+      href="/-girljanda-paperova-praporci-happy-birthday-zelena-v-up-1-sht-11845/"
+      class="item item_has_sale item_avail_1"
+    >
+      <span class="img">
+        <img
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
+          data-src="50645dae-540e-11ee-a29d-d45d642137f1.jpg"
+          alt="Гірлянда паперова прапорці"
+        />
+      </span>
+      <div class="h">Гірлянда паперова прапорці "Happy birthday ", зелена, в уп (1 шт.)</div>
+      <span class="price_multi">
+        <span price="45.80">45.80 грн</span>
+      </span>
+      <span class="inf">
+        <span class="price has_sale"><b is_money="">22.9</b> <span class="curr">грн</span></span>
+        <span class="price_old show" price="45.80"><span><b is_money="">45.80</b> грн</span></span>
+        <span class="avail_name avail_1">В наявності</span>
+      </span>
+      <span class="parameters">
+        <div class="parameter"><span>Код: <span>11845</span></span></div>
+      </span>
+      <div class="to_cart">
+        <span class="counter">
+          <input type="text" max="100000" value="1" />
+        </span>
+      </div>
+    </a>
+  </body>
+</html>

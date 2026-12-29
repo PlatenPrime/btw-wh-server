@@ -8,6 +8,7 @@ import { getYumiStockController } from "./yumi/controllers/index.js";
 import { getYuminStockController } from "./yumin/controllers/index.js";
 import { getSvbumStockController } from "./svbum/controllers/index.js";
 import { getPartymallStockController } from "./partymall/controllers/index.js";
+import { getBalun2027StockController } from "./balun2027/controllers/index.js";
 
 const router = Router();
 
@@ -18,6 +19,7 @@ router.get("/yumin/stock", asyncHandler(getYuminStockController));
 router.get("/sharte/stock", asyncHandler(getSharteStockController));
 router.get("/svbum/stock", asyncHandler(getSvbumStockController));
 router.get("/partymall/stock", asyncHandler(getPartymallStockController));
+router.get("/balun2027/stock", asyncHandler(getBalun2027StockController));
 router.get("/sharik/stock/:artikul", asyncHandler(getSharikStockController));
 
 export default router;

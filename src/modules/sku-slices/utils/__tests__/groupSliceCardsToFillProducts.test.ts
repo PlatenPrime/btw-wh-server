@@ -11,6 +11,7 @@ describe("groupSliceCardsToFillProducts", () => {
         imageUrl: "https://partymall.ua/a.webp",
         stock: 4,
         price: 171.6,
+        artikul: " ART-1 ",
       },
       {
         productId: "2",
@@ -27,6 +28,7 @@ describe("groupSliceCardsToFillProducts", () => {
         title: "A",
         url: "https://partymall.ua/a",
         imageUrl: "https://partymall.ua/a.webp",
+        artikul: "ART-1",
       },
     ]);
   });

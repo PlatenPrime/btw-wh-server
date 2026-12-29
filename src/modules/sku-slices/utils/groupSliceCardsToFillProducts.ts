@@ -16,7 +16,14 @@ export function groupSliceCardsToFillProducts(
     if (!productId || !title || !url || !imageUrl) {
       continue;
     }
-    products.push({ productId, title, url, imageUrl });
+    const artikul = card.artikul?.replace(/\s+/g, " ").trim();
+    products.push({
+      productId,
+      title,
+      url,
+      imageUrl,
+      ...(artikul ? { artikul } : {}),
+    });
   }
   return products;
 }

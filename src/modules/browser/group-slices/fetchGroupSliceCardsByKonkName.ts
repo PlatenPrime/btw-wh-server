@@ -1,5 +1,6 @@
 import { getPartymallGroupSliceCards } from "../partymall/skugr-pages/utils/getPartymallGroupSliceCards.js";
 import { getSvbumGroupSliceCards } from "../svbum/group-pages/utils/getSvbumGroupSliceCards.js";
+import { getBalun2027GroupSliceCards } from "../balun2027/group-pages/utils/getBalun2027GroupSliceCards.js";
 import type { FetchGroupSliceCardsInput, GroupSliceCard } from "./types.js";
 
 export class UnsupportedKonkForGroupSliceError extends Error {
@@ -19,16 +20,21 @@ function mapSliceCards(
     imageUrl: string;
     stock: number;
     price: number;
+    artikul?: string;
   }>,
 ): GroupSliceCard[] {
-  return rows.map((row) => ({
-    productId: row.productId,
-    title: row.title,
-    url: row.url,
-    imageUrl: row.imageUrl,
-    stock: row.stock,
-    price: row.price,
-  }));
+  return rows.map((row) => {
+    const artikul = row.artikul?.replace(/\s+/g, " ").trim();
+    return {
+      productId: row.productId,
+      title: row.title,
+      url: row.url,
+      imageUrl: row.imageUrl,
+      stock: row.stock,
+      price: row.price,
+      ...(artikul ? { artikul } : {}),
+    };
+  });
 }
 
 /**
@@ -49,6 +55,8 @@ export async function fetchGroupSliceCardsByKonkName(
       return mapSliceCards(await getPartymallGroupSliceCards(fetchInput));
     case "svbum":
       return mapSliceCards(await getSvbumGroupSliceCards(fetchInput));
+    case "balun2027":
+      return mapSliceCards(await getBalun2027GroupSliceCards(fetchInput));
     default:
       throw new UnsupportedKonkForGroupSliceError(konkName);
   }

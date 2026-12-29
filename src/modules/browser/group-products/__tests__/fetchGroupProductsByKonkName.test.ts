@@ -25,12 +25,16 @@ vi.mock("../../svbum/group-pages/utils/getSvbumGroupPagesProducts.js", () => ({
 vi.mock("../../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js", () => ({
   getPartymallGroupPagesProducts: vi.fn(),
 }));
+vi.mock("../../balun2027/group-pages/utils/getBalun2027GroupPagesProducts.js", () => ({
+  getBalun2027GroupPagesProducts: vi.fn(),
+}));
 
 import { getYumiGroupPagesProducts } from "../../yumi/group-pages/utils/getYumiGroupPagesProducts.js";
 import { getYuminGroupPagesProducts } from "../../yumin/group-pages/utils/getYuminGroupPagesProducts.js";
 import { getAirGroupPagesProducts } from "../../air/group-pages/utils/getAirGroupPagesProducts.js";
 import { getSvbumGroupPagesProducts } from "../../svbum/group-pages/utils/getSvbumGroupPagesProducts.js";
 import { getPartymallGroupPagesProducts } from "../../partymall/skugr-pages/utils/getPartymallGroupPagesProducts.js";
+import { getBalun2027GroupPagesProducts } from "../../balun2027/group-pages/utils/getBalun2027GroupPagesProducts.js";
 
 const sampleRow = {
   title: "Product A",
@@ -113,6 +117,23 @@ describe("fetchGroupProductsByKonkName", () => {
       maxPages: 2,
     });
     expect(result).toEqual([sampleRow]);
+  });
+
+  it("dispatches to balun2027 fetcher and keeps artikul", async () => {
+    vi.mocked(getBalun2027GroupPagesProducts).mockResolvedValue([
+      { ...sampleRow, artikul: "02372" },
+    ]);
+
+    const result = await fetchGroupProductsByKonkName("Balun2027", {
+      groupUrl: "https://balun.ua/folgovani-kulky/",
+      maxPages: 49,
+    });
+
+    expect(getBalun2027GroupPagesProducts).toHaveBeenCalledWith({
+      groupUrl: "https://balun.ua/folgovani-kulky/",
+      maxPages: 49,
+    });
+    expect(result).toEqual([{ ...sampleRow, artikul: "02372" }]);
   });
 
   it("forwards trimmed yumin artikul", async () => {

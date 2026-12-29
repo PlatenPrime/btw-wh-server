@@ -12,7 +12,7 @@
 | ----------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | **SkuSliceMonth** | invalid stock/price по правилам SKU | sku-konk: `getSkuStockDataUtil`; group-konk: листинг групп пишет invalid сразу, leftover — страница товара | если ответ не полный `-1/-1` |
 
-Пропускаются: конкуренты из `getCompensationExcludedCompetitorSet` (union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`), отсутствующие Sku, неподдерживаемый konk. **Air, Balun и Dojdevik исключены из server compensation** (cron 10:30 и ручной POST по этим `konkName` дают пустую очередь). Balun и dojdevik в primary sku-cron тоже не входят. Air в primary cron остаётся: при idle он пишет `-1/-1`, клиент дозаполняет.
+Пропускаются: конкуренты вне scrape-set компенсации (`balun2027`, `partymall`, `svbum`, `perfect`, `yumin`, `sharte`), union [`excludedCompetitors`](slices.md) и `compensationExcludedCompetitors`, отсутствующие Sku, неподдерживаемый konk. **Air, Yumi, Balun и Dojdevik исключены из server compensation** (cron 10:30 и ручной POST по этим `konkName` дают пустую очередь). Skip-konk в primary sku-cron тоже не входят. Air в primary cron остаётся: при idle он пишет `-1/-1`, клиент дозаполняет.
 
 ## Связи
 

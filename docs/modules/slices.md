@@ -8,40 +8,44 @@
 
 ## Содержимое
 
-| Файл                                                                                                | Назначение                                                                                      |
-| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`config/excludedCompetitors.ts`](../../src/modules/slices/config/excludedCompetitors.ts)           | Списки конкурентов: primary cron + compensation-only (`compensationExcludedCompetitors`)        |
-| [`config/inactiveCompetitors.ts`](../../src/modules/slices/config/inactiveCompetitors.ts)           | Полная заморозка: сейчас `balun`, `dojdevik`                                                    |
-| [`config/clientIngestKonks.ts`](../../src/modules/slices/config/clientIngestKonks.ts)               | Konks client-ingest срезов и fill: только `air`                                                 |
-| [`config/sliceRotationByKonk.ts`](../../src/modules/slices/config/sliceRotationByKonk.ts)           | Per-konk цикл среза (rotation): сколько дней и какой bucket сегодня                             |
-| [`config/competitorScrapeProfiles.ts`](../../src/modules/slices/config/competitorScrapeProfiles.ts) | Throttle-профили скрапинга по konk и типу run                                                   |
-| [`config/sliceKindByKonk.ts`](../../src/modules/slices/config/sliceKindByKonk.ts)                   | Вид среза: sku (страница товара) или group (листинг групп). Сейчас group — `partymall`, `svbum` |
-| [`config/promUaCompanySiteKonks.ts`](../../src/modules/slices/config/promUaCompanySiteKonks.ts)     | Идентификатор платформы Prom company site (`balun`, `dojdevik`); write-пути их не гоняют        |
-| [`utils/delayAfterSkuFetch.ts`](../../src/modules/slices/utils/delayAfterSkuFetch.ts)               | Пауза после SKU: skuSlice jitter из scrape-профилей                                             |
-| [`utils/inactiveCompetitorError.ts`](../../src/modules/slices/utils/inactiveCompetitorError.ts)     | `InactiveCompetitorError` / `INACTIVE_COMPETITOR` для write-путей                               |
-| [`config/packFlipAutoApplyKonks.ts`](../../src/modules/slices/config/packFlipAutoApplyKonks.ts)     | Конкуренты, для которых sku-slices cron делает pack-flip review с записью                       |
-| [`utils/sliceRotation.ts`](../../src/modules/slices/utils/sliceRotation.ts)                         | Bucket по `productId`, dayIndex по дате среза                                                   |
-| [`utils/competitorScrapeThrottle.ts`](../../src/modules/slices/utils/competitorScrapeThrottle.ts)   | Resolve профилей и задержки между unit/page/group                                               |
-| [`utils/enumerateSliceDates.ts`](../../src/modules/slices/utils/enumerateSliceDates.ts)             | Перечисление UTC-дней в диапазоне `from…to`                                                     |
-| [`utils/isInvalidSliceStockResult.ts`](../../src/modules/slices/utils/isInvalidSliceStockResult.ts) | Правила сентинельных значений `-1`                                                              |
-| [`utils/mapSliceDocsToRangeItems.ts`](../../src/modules/slices/utils/mapSliceDocsToRangeItems.ts)   | Документы срезов → `{ date, stock, price }[]` (sparse или dense с forward-fill)                 |
-| [`utils/salesComparisonUtils.ts`](../../src/modules/slices/utils/salesComparisonUtils.ts)           | Продажи/выручка из рядов остатков, дни поставки                                                 |
-| [`utils/detectPackFlipSpike.ts`](../../src/modules/slices/utils/detectPackFlipSpike.ts)             | Детектор кратной инверсии `stock`/`price` (pack-flip) без привязки к конкуренту                 |
-| [`utils/detectPackFlipPlateau.ts`](../../src/modules/slices/utils/detectPackFlipPlateau.ts)         | Детектор плато pack-flip: stock-led фактор, скидка поверх фасовки, preview по якорям            |
+| Файл                                                                                                | Назначение                                                                                                   |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [`config/excludedCompetitors.ts`](../../src/modules/slices/config/excludedCompetitors.ts)           | Compensation union + нормализация имён; skip scrape дублируется в `scrapeCompetitors`                        |
+| [`config/scrapeCompetitors.ts`](../../src/modules/slices/config/scrapeCompetitors.ts)               | Явные списки ночного scrape: group / sku / idle / skip                                                       |
+| [`config/inactiveCompetitors.ts`](../../src/modules/slices/config/inactiveCompetitors.ts)           | Полная заморозка: сейчас `balun`, `dojdevik`                                                                 |
+| [`config/clientIngestKonks.ts`](../../src/modules/slices/config/clientIngestKonks.ts)               | Konks client-ingest срезов и fill: только `air`                                                              |
+| [`config/sliceRotationByKonk.ts`](../../src/modules/slices/config/sliceRotationByKonk.ts)           | Per-konk цикл среза (rotation): сколько дней и какой bucket сегодня                                          |
+| [`config/competitorScrapeProfiles.ts`](../../src/modules/slices/config/competitorScrapeProfiles.ts) | Throttle-профили скрапинга по konk и типу run                                                                |
+| [`config/sliceKindByKonk.ts`](../../src/modules/slices/config/sliceKindByKonk.ts)                   | Вид среза: sku (страница товара) или group (листинг групп). Сейчас group — `balun2027`, `partymall`, `svbum` |
+| [`config/promUaCompanySiteKonks.ts`](../../src/modules/slices/config/promUaCompanySiteKonks.ts)     | Идентификатор платформы Prom company site (`balun`, `dojdevik`); write-пути их не гоняют                     |
+| [`utils/delayAfterSkuFetch.ts`](../../src/modules/slices/utils/delayAfterSkuFetch.ts)               | Пауза после SKU: skuSlice jitter из scrape-профилей                                                          |
+| [`utils/inactiveCompetitorError.ts`](../../src/modules/slices/utils/inactiveCompetitorError.ts)     | `InactiveCompetitorError` / `INACTIVE_COMPETITOR` для write-путей                                            |
+| [`config/packFlipAutoApplyKonks.ts`](../../src/modules/slices/config/packFlipAutoApplyKonks.ts)     | Конкуренты, для которых sku-slices cron делает pack-flip review с записью                                    |
+| [`utils/sliceRotation.ts`](../../src/modules/slices/utils/sliceRotation.ts)                         | Bucket по `productId`, dayIndex по дате среза                                                                |
+| [`utils/competitorScrapeThrottle.ts`](../../src/modules/slices/utils/competitorScrapeThrottle.ts)   | Resolve профилей и задержки между unit/page/group                                                            |
+| [`utils/enumerateSliceDates.ts`](../../src/modules/slices/utils/enumerateSliceDates.ts)             | Перечисление UTC-дней в диапазоне `from…to`                                                                  |
+| [`utils/isInvalidSliceStockResult.ts`](../../src/modules/slices/utils/isInvalidSliceStockResult.ts) | Правила сентинельных значений `-1`                                                                           |
+| [`utils/mapSliceDocsToRangeItems.ts`](../../src/modules/slices/utils/mapSliceDocsToRangeItems.ts)   | Документы срезов → `{ date, stock, price }[]` (sparse или dense с forward-fill)                              |
+| [`utils/salesComparisonUtils.ts`](../../src/modules/slices/utils/salesComparisonUtils.ts)           | Продажи/выручка из рядов остатков, дни поставки                                                              |
+| [`utils/detectPackFlipSpike.ts`](../../src/modules/slices/utils/detectPackFlipSpike.ts)             | Детектор кратной инверсии `stock`/`price` (pack-flip) без привязки к конкуренту                              |
+| [`utils/detectPackFlipPlateau.ts`](../../src/modules/slices/utils/detectPackFlipPlateau.ts)         | Детектор плато pack-flip: stock-led фактор, скидка поверх фасовки, preview по якорям                         |
 
 ## Концепции и принятые решения
 
 ### Исключения конкурентов
 
-Конфиг `excludedCompetitors` задаёт списки для **primary cron** срезов:
+Ночной cron и rollup идут по явному `scrapeCompetitors`, без `Sku.distinct`:
 
-- `skuSlices` — `yumi`, `balun`, `dojdevik`.
+- group-срез: `balun2027`, `partymall`, `svbum`
+- sku-срез: `perfect`, `yumin`, `sharte`
+- idle без HTTP: `air`
+- skip: `yumi`, `dojdevik`, `balun`
 
-Yumi остаётся слабым исключением: live/fill/invalid у него не меняются. Balun и dojdevik дополнительно в `inactiveCompetitors`: сервер не пишет срезы, не ставит `-1`, не крутит compensation/invalid/ingest/fill и не мутирует уже лежащую историю. Чтение каталога и GET срезов/отчётов по Mongo остаётся.
+`excludedCompetitors.skuSlices` совпадает со skip-списком и остаётся для compensation union. Yumi — слабое исключение: live/fill/invalid у него не меняются. Balun и dojdevik дополнительно в `inactiveCompetitors`: сервер не пишет срезы, не ставит `-1`, не крутит compensation/invalid/ingest/fill и не мутирует уже лежащую историю. Чтение каталога и GET срезов/отчётов по Mongo остаётся.
 
-Отдельно `compensationExcludedCompetitors` + `getCompensationExcludedCompetitorSet` — union с cron-списком **только для компенсации**. Compensation-only сейчас `air` (серверный idle, хвост через client-ingest). Balun и dojdevik попадают в union через primary list.
+Отдельно `compensationExcludedCompetitors` + `getCompensationExcludedCompetitorSet` — union со skip-списком **только для компенсации**. Compensation-only сейчас `air` (серверный idle, хвост через client-ingest). Server compensation дополнительно оставляет в очереди только group+sku scrape-set. Balun и dojdevik попадают в union через skip-список.
 
-Имена нормализуются через `normalizeCompetitorName` (trim + lowercase). Primary cron смотрит только `excludedCompetitors`; compensation — union. Write-пути inactive проверяют `isInactiveCompetitor`.
+Имена нормализуются через `normalizeCompetitorName` (trim + lowercase). Write-пути inactive проверяют `isInactiveCompetitor`.
 
 ### Вид среза sku / group
 

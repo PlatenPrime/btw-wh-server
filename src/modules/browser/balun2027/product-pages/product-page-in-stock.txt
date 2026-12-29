@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <h1>Фольгована кулька цифра "0" срібна Balun 30" (76 см) 1 шт</h1>
+    <div id="uid_product" product_id="55518">
+      <span class="avail avail_1" _count_avail="100000">В наявності</span>
+      <div class="block_price">
+        <span class="price"><b is_money="">25.32</b> грн</span>
+      </div>
+      <div class="code_plate">Код: <b>02372</b></div>
+      <div class="code_plate">2215693661768</div>
+    </div>
+  </body>
+</html>

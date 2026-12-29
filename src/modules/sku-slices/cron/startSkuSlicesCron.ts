@@ -10,13 +10,12 @@ import { sendCronAnalyticsReport } from "../../../cron/analytics-notifications/s
 import { notifyFailedGroupSliceGroups } from "../utils/notifyFailedGroupSliceGroups.js";
 import { createLogger } from "../../../logging/createLogger.js";
 import { toNextKyivSliceDate } from "../../../utils/sliceDate.js";
-import { Sku } from "../../skus/models/Sku.js";
 import { runSkuSliceForKonkUtil } from "../utils/runSkuSliceForKonkUtil.js";
 import { runSkuSlicePostCorrectionsUtil } from "../utils/runSkuSlicePostCorrectionsUtil.js";
 import {
-  getExcludedCompetitorSet,
-  normalizeCompetitorName,
-} from "../../slices/config/excludedCompetitors.js";
+  getNightSkuSliceKonkNames,
+  getSkipScrapeKonkNames,
+} from "../../slices/config/scrapeCompetitors.js";
 
 const log = createLogger({ module: "sku-slices", job: "cron" });
 
@@ -49,9 +48,9 @@ export async function runSkuSlicesForKonkNames(
 }
 
 /**
- * Ежедневно в 20:00 по Киеву: параллельно срез по каждому konkName, для которого есть SKU.
+ * Ежедневно в 20:00 по Киеву: параллельно срез по явному scrape-списку.
  * Ключ дня среза — следующий календарный день в Киеве (как при старом запуске в полночь).
- * TG: отдельное сообщение после каждого konk (+ excluded в начале, если есть).
+ * TG: skip-список в начале, затем отдельное сообщение после каждого konk.
  * После всех срезов — post-pass (pack-flip perfect, manufacturer rollup).
  */
 export function startSkuSlicesCron(): CronJob {
@@ -59,29 +58,13 @@ export function startSkuSlicesCron(): CronJob {
     "0 0 20 * * *",
     async () => {
       try {
-        const names = await Sku.distinct("konkName");
-        const excluded = getExcludedCompetitorSet("skuSlices");
-        const uniqueNormalized = new Set<string>();
-        const konkNames = names
-          .map((n) => (typeof n === "string" ? n.trim() : ""))
-          .filter((name) => name.length > 0)
-          .filter((name) => {
-            const normalized = normalizeCompetitorName(name);
-            if (excluded.has(normalized) || uniqueNormalized.has(normalized)) {
-              return false;
-            }
-            uniqueNormalized.add(normalized);
-            return true;
-          });
-        const excludedFromData = names
-          .map((n) => (typeof n === "string" ? n.trim() : ""))
-          .filter((name) => name.length > 0)
-          .filter((name) => excluded.has(normalizeCompetitorName(name)));
+        const konkNames = getNightSkuSliceKonkNames();
+        const skipped = getSkipScrapeKonkNames();
 
         log.info({ konkCount: konkNames.length }, "starting sku slices");
-        if (excludedFromData.length > 0) {
-          log.info({ excludedCompetitors: excludedFromData }, "excluded competitors");
-          await sendCronAnalyticsReport(formatSkuSlicesExcludedReport(excludedFromData));
+        if (skipped.length > 0) {
+          log.info({ excludedCompetitors: skipped }, "excluded competitors");
+          await sendCronAnalyticsReport(formatSkuSlicesExcludedReport(skipped));
         }
 
         const sliceDate = toNextKyivSliceDate(new Date());

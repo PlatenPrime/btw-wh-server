@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <a
+      id="uid_item_55518"
+      product_id="55518"
+      href="/folgovana-kulka-cyfra-0-sribna-balun-30-76-sm-1-sht-02372/"
+      class="item item_avail_1"
+    >
+      <span class="img">
+        <img
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
+          data-src="108214f6-15eb-11ee-945b-00155dffa234.jpg"
+          alt="Фольгована кулька цифра 0 срібна"
+        />
+      </span>
+      <div class="h">Фольгована кулька цифра "0" срібна Balun 30" (76 см) 1 шт</div>
+      <span class="price_multi">
+        <span price="25.32">25.32 грн</span>
+      </span>
+      <span class="inf">
+        <span class="price"><b is_money="">25.32</b> <span class="curr">грн</span></span>
+        <span class="avail_name avail_1">В наявності</span>
+      </span>
+      <span class="parameters">
+        <div class="parameter"><span>Код: <span>02372</span></span></div>
+      </span>
+      <div class="to_cart">
+        <span class="counter">
+          <input type="text" max="100000" value="1" />
+        </span>
+      </div>
+    </a>
+    <div id="uid_pager">
+      <a href="/folgovani-kulky/kulky-cyfry/" class="active">1</a>
+      <a href="/folgovani-kulky/kulky-cyfry/?page=2">2</a>
+    </div>
+  </body>
+</html>

@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { isGroupSliceKonk, resolveSliceKind, SLICE_KIND_BY_KONK } from "../sliceKindByKonk.js";
 
 describe("sliceKindByKonk", () => {
+  it("balun2027 is group slice", () => {
+    expect(SLICE_KIND_BY_KONK.balun2027).toBe("group");
+    expect(resolveSliceKind("balun2027")).toBe("group");
+    expect(isGroupSliceKonk(" Balun2027 ")).toBe(true);
+  });
+
   it("partymall is group slice", () => {
     expect(SLICE_KIND_BY_KONK.partymall).toBe("group");
     expect(resolveSliceKind("partymall")).toBe("group");

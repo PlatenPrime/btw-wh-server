@@ -136,6 +136,7 @@ flowchart TB
 | yumin          | [`src/modules/browser/yumin/`](src/modules/browser/yumin/)                   |
 | svbum          | [`src/modules/browser/svbum/`](src/modules/browser/svbum/)                   |
 | partymall      | [`src/modules/browser/partymall/`](src/modules/browser/partymall/)           |
+| balun2027      | [`src/modules/browser/balun2027/`](src/modules/browser/balun2027/)           |
 | общие утилиты  | [`src/modules/browser/utils/`](src/modules/browser/utils/)                   |
 | group-pages    | [`src/modules/browser/group-pages/`](src/modules/browser/group-pages/)       |
 | group-products | [`src/modules/browser/group-products/`](src/modules/browser/group-products/) |

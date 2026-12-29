@@ -21,17 +21,18 @@
 | yumin           | [`src/modules/browser/yumin/`](../../src/modules/browser/yumin/)         | `GET /api/browser/yumin/stock`           |
 | svbum           | [`src/modules/browser/svbum/`](../../src/modules/browser/svbum/)         | `GET /api/browser/svbum/stock`           |
 | partymall       | [`src/modules/browser/partymall/`](../../src/modules/browser/partymall/) | `GET /api/browser/partymall/stock`       |
+| balun2027       | [`src/modules/browser/balun2027/`](../../src/modules/browser/balun2027/) | `GET /api/browser/balun2027/stock`       |
 
 Каждая папка конкурента содержит `controllers/` и `utils/get*StockData.ts` с логикой разбора HTML/DOM/JSON конкретного сайта.
 
 ## Связи между модулями
 
-- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect) страницами товаров. Svbum и partymall live остаются страницей товара; ночной и компенсирующий срез этих konk идут листингом товарных групп. При idle Air сервер к витрине не ходит: stock/live/ночной срез дают `-1/-1`. Дозаполнение — client-ingestion HTML. Balun и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/balun/dojdevik выключена.
+- **sku-slices / skus:** опрос SKU (air, yumi, yumin, sharte, perfect) страницами товаров. Svbum, partymall и balun2027 live остаются страницей товара; ночной и компенсирующий срез этих konk идут листингом товарных групп. При idle Air сервер к витрине не ходит: stock/live дают `-1/-1`, ночной срез сразу пишет `-1/-1` без обхода SKU. Дозаполнение — client-ingestion HTML. Старый Prom `balun` и dojdevik неактивны: live/stock/group fetch закрыты, история в Mongo только читается. Server compensation для air/yumi/balun/dojdevik выключена.
 - **analogs / analog-slices:** удалены из продукта (2026-11-07).
 - **btrade-slices / arts / dels / defs:** остатки sharik через bulk `product_rests` (`actualQuantity` для live, `sliceQuantity` для daily btrade-slice).
 - **skugrs:** обход страниц групп для наполнения SKU (`group-products`); Air listing при `AIR_IDLE_MODE` с сервера не ходит — client-ingest. Balun/dojdevik listing не вызывается.
 - **grabo-skus:** полный обход каталога производителя Grabo (sitemap → категории → карточки) через `browser/grabo`.
-- **slice-compensation:** sku-konk — повторный опрос через stock-утилиты SKU; group-konk (`partymall`, `svbum`) — переобход листингов групп с invalid точками. Air, balun и dojdevik из compensation исключены.
+- **slice-compensation:** sku-konk — повторный опрос через stock-утилиты SKU; group-konk (`balun2027`, `partymall`, `svbum`) — переобход листингов групп с invalid точками. Air, yumi, balun и dojdevik из compensation исключены.
 
 ## Концепции и принятые решения
 
@@ -75,6 +76,14 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 `getSvbumStockData` ходит через `fetchPageHtml` с `konkName: "svbum"` — транспорт можно сменить через `BROWSER_TRANSPORT_BY_KONK` без правки кода. Обход товарных групп (`getSvbumGroupPagesProducts` для fill, `getSvbumGroupSliceCards` для среза) тем же транспортом: карточки `li.product-layout`, `productId` с `button[data-p_id]`; пагинация по `rel=next` или «Вперед», query-фильтр `ocf` с первой страницы группы мержится на следующие (сайт его выкидывает из `rel=next`). Fill берёт только identity; срез дополнительно читает остаток и цену. Неразобранные stock/price на листинге дают `-1/-1`, identity для fill сохраняется. Гайд для UI: [frontend: svbum](../frontend/svbum.md).
 
+### Balun2027: кастомная CMS balun.ua
+
+Это новый конкурент `balun2027`, не inactive Prom `balun` / `balun.com.ua`. HTML приходит в первом GET. Live и leftover читают карточку `#uid_product[product_id]`: остаток `.avail[_count_avail]` как есть (включая `100000`, OOS `0`), цена `.block_price .price b[is_money]`, артикул первой `.code_plate` «Код:» (вторая плашка — штрихкод). JSON-LD не используется.
+
+Листинг: карточки `a.item[product_id]`. Fill берёт identity и артикул из `.parameter` «Код:». Group-срез дополнительно читает видимую цену `.inf .price b[is_money]` (скидка; не `.price_multi span[price]`, где на аутлете остаётся старая цена) и остаток `input[max]` / `.to_cart input[max]`. Нет qty и `item_avail_2` / «Очікується» → остаток `0`, цена сохраняется. Картинка `img[data-src]`: filename → `https://balun.ua/media/{filename}`. Пагинация `#uid_pager a[href]` и `?page=N` без `rel=next`; pager обрезан, следующая страница = `current+1`, пока `current` меньше максимального номера в pager. Default `maxPages` 200.
+
+`getBalun2027StockData` и обход групп — `fetchPageHtml` с `konkName: "balun2027"`.
+
 ### Partymall: OpenCart / oct_deals (partymall.ua)
 
 Источник стока live — HTML главной карточки (`#product`). Цена витрины — `.ds-product-main-price .ds-price-new` (базовая/акционная; оптовые ступени `.product-discount-line` игнорируются). В тексте цены допускается пробел тысяч, включая nbsp. Остаток на витрине — число упаковок из `.ds-product-main-stock` (включая `0` при OOS). Кратность «Кількість в упаковці» больше не делит цену и не умножает остаток: live и срезы хранят сырые витринные пачки и цену пачки. Artikul — `#product-model-*` (не SEO `код:` из `<title>`). Характеристика pack читается только скриптом пересчёта старой истории.
@@ -93,7 +102,7 @@ HTTP stock (GET карточки + ajax refresh/cart/token): флаг `PERFECT_H
 
 На машине/сервере, где реально используется transport `playwright`, нужен установленный Chromium: `npx playwright install chromium`. Обычный boot и тесты без вызова Playwright-пути браузер не поднимают. Пакет `impit` тянет prebuilt native binary под платформу.
 
-Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum и Partymall stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`.
+Air stock явно задаёт `transport: "impit"`, origin warm-up и Referer/`Sec-Fetch-Site` (session soft-block WAF). Perfect stock использует `getBrowserAxios` напрямую (cookie jar) и может вешать per-request HttpsProxyAgent при `PERFECT_HTTP_PROXY_ENABLED` (сейчас off). Svbum, Partymall и Balun2027 stock / crawl листинга групп — `fetchPageHtml` (`konkName: "svbum"` / `"partymall"` / `"balun2027"`), на них влияет `BROWSER_TRANSPORT_BY_KONK`. Остальные `get*StockData` и default crawl листингов по-прежнему идут через `browserGet`; env на них **не влияет**, пока getter не переведён на `fetchPageHtml`.
 
 ### Сентинельные значения
 
@@ -145,7 +154,7 @@ Per-competitor обёртки: `get*GroupPagesProducts` + Zod-схема (`group
 
 ### Group products (диспетчер)
 
-[`group-products/fetchGroupProductsByKonkName`](../../src/modules/browser/group-products/fetchGroupProductsByKonkName.ts) маршрутизирует запрос к нужному конкуренту. Поддерживаются: yumi, yumin, air, sharte, perfect, svbum, partymall. Sharik, balun и dojdevik не поддерживаются для group-products.
+[`group-products/fetchGroupProductsByKonkName`](../../src/modules/browser/group-products/fetchGroupProductsByKonkName.ts) маршрутизирует запрос к нужному конкуренту. Поддерживаются: yumi, yumin, air, sharte, perfect, svbum, partymall, balun2027. Sharik, inactive balun и dojdevik не поддерживаются для group-products.
 
 Возвращает `GroupBrowserProduct[]`: `{ title, url, imageUrl, productId }` и опциональный `artikul`, если листинг его отдал — для создания SKU в `skugrs`. У Yumin артикул берётся из поля `sku` ответа листинга; пустой `sku` в карточку не попадает.
 

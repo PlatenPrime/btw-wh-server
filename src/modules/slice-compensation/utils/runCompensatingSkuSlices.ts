@@ -12,6 +12,7 @@ import {
   UNSUPPORTED_KONK_CODE,
 } from "../../skus/utils/getSkuStockDataUtil.js";
 import { getCompensationExcludedCompetitorSet } from "../../slices/config/excludedCompetitors.js";
+import { isCompensationScrapeKonk } from "../../slices/config/scrapeCompetitors.js";
 import { isGroupSliceKonk } from "../../slices/config/sliceKindByKonk.js";
 import { isFullMinusOneSliceStockResult } from "../../slices/utils/isInvalidSliceStockResult.js";
 import {
@@ -72,7 +73,9 @@ export async function runCompensatingSkuSlices(
     docs.push({ konkName, data });
   }
 
-  const queue = buildCompensatingDataKeyQueue(docs, excluded, shouldRefetchSkuSliceItem);
+  const queue = buildCompensatingDataKeyQueue(docs, excluded, shouldRefetchSkuSliceItem).filter(
+    (item) => isCompensationScrapeKonk(item.konkName),
+  );
   const skuQueue = queue.filter((item) => !isGroupSliceKonk(item.konkName));
   const groupInvalidByKonk = new Map<string, string[]>();
   for (const item of queue) {

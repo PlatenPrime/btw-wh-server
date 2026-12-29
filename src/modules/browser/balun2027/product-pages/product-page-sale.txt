@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <h1>Гірлянда паперова прапорці "Happy birthday "</h1>
+    <div id="uid_product" product_id="57010">
+      <span class="avail avail_1" _count_avail="100000">В наявності</span>
+      <div class="block_price">
+        <span class="price has_sale"><b is_money="">22.9</b> грн</span>
+        <span class="price_old show" price="45.80"><span><b is_money="">45.80</b> грн</span></span>
+      </div>
+      <div class="code_plate">Код: <b>11845</b></div>
+      <div class="code_plate">2298473279513</div>
+    </div>
+  </body>
+</html>

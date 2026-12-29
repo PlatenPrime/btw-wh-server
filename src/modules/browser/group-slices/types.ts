@@ -9,6 +9,8 @@ export type GroupSliceCard = {
   imageUrl: string;
   stock: number;
   price: number;
+  /** Артикул с листинга, если конкурент его отдаёт. */
+  artikul?: string;
 };
 
 export type FetchGroupSliceCardsInput = {

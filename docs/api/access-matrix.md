@@ -39,6 +39,7 @@
 | GET   | `/sharte/stock`          | Нет            | Публично |
 | GET   | `/svbum/stock`           | Нет            | Публично |
 | GET   | `/partymall/stock`       | Нет            | Публично |
+| GET   | `/balun2027/stock`       | Нет            | Публично |
 | GET   | `/sharik/stock/:artikul` | Нет            | Публично |
 
 ---

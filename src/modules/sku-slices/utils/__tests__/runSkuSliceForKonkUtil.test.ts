@@ -33,6 +33,9 @@ vi.mock("../../../../utils/delay.js", () => ({
 vi.mock("../../../../utils/jitterMs.js", () => ({
   jitterMs: vi.fn((min: number) => min),
 }));
+vi.mock("../../../browser/air/utils/airIdleMode.js", () => ({
+  AIR_IDLE_MODE: false,
+}));
 vi.mock("../filterSlicedSkusForRotation.js", () => ({
   filterSlicedSkusForRotation: vi.fn(
     <T extends { _id: { toString(): string }; productId?: string }>(skus: T[]) => ({

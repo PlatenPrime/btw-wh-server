@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <h1>Фольгована кулька фігура "Ведмедик" коричнева</h1>
+    <div id="uid_product" product_id="55282">
+      <span class="avail avail_1" _count_avail="189">В наявності</span>
+      <div class="block_price">
+        <span class="price"><b is_money="">32.14</b> грн</span>
+      </div>
+      <div class="code_plate">Код: <b>02064</b></div>
+      <div class="code_plate">2236642158191</div>
+    </div>
+  </body>
+</html>

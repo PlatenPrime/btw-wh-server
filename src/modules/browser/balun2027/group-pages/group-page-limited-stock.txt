@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <a product_id="55394" href="/folgovana-kulka-figura-iedynorig/" class="item item_avail_1">
+      <span class="img">
+        <img src="https://balun.ua/media/unicorn.jpg" alt="Єдиноріг" />
+      </span>
+      <div class="h">Фольгована кулька фігура "Єдиноріг"</div>
+      <span class="inf">
+        <span class="price"><b is_money="">227.05</b></span>
+        <span class="avail_name avail_1">В наявності</span>
+      </span>
+      <span class="parameters">
+        <div class="parameter"><span>Код: <span>02221</span></span></div>
+      </span>
+      <div class="to_cart">
+        <input class="counter" type="text" max="1" value="1" />
+      </div>
+    </a>
+  </body>
+</html>

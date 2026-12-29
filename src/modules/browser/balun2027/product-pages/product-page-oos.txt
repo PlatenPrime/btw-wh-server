@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <h1>Фольгована кулька цифра "1" блакитна металік Flexmetal</h1>
+    <div id="uid_product" product_id="54665">
+      <span class="avail avail_2" _count_avail="0">Очікується</span>
+      <div class="block_price">
+        <span class="price"><b is_money="">80.51</b> грн</span>
+      </div>
+      <div class="code_plate">Код: <b>00789</b></div>
+      <div class="code_plate">2000000159591</div>
+    </div>
+  </body>
+</html>

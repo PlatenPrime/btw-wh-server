@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <a
+      product_id="55282"
+      href="/folgovana-kulka-figura-vedmedyk/"
+      class="item item_avail_1"
+    >
+      <span class="img">
+        <img data-src="bear.jpg" alt="Ведмедик" />
+      </span>
+      <div class="h">Фольгована кулька фігура "Ведмедик"</div>
+      <span class="inf">
+        <span class="price"><b is_money="">32.14</b></span>
+        <span class="avail_name avail_1">В наявності</span>
+      </span>
+      <span class="parameters">
+        <div class="parameter"><span>Код: <span>02064</span></span></div>
+      </span>
+      <div class="to_cart">
+        <input type="text" max="189" value="1" />
+      </div>
+    </a>
+    <div id="uid_pager">
+      <a href="/folgovani-kulky/" class="active">1</a>
+      <a href="/folgovani-kulky/?page=2">2</a>
+      <a href="/folgovani-kulky/?page=19">19</a>
+      <a href="/folgovani-kulky/?page=20" class="dot"></a>
+      <a href="/folgovani-kulky/?page=49">49</a>
+    </div>
+  </body>
+</html>
