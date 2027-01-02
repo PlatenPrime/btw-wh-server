@@ -28,8 +28,8 @@ describe("skuSkugrSkusShareParamsSchema", () => {
     if (parsed.success) expect(parsed.data.includeImages).toBe(true);
   });
 
-  it("parses sortBy sales and revenue", () => {
-    for (const sortBy of ["sales", "revenue"] as const) {
+  it("parses sortBy sales, revenue and title", () => {
+    for (const sortBy of ["sales", "revenue", "title"] as const) {
       const parsed = skuSkugrSkusShareParamsSchema.safeParse({
         skugrId: SKUGR_ID,
         dateFrom: "2026-10-26",
@@ -38,6 +38,30 @@ describe("skuSkugrSkusShareParamsSchema", () => {
       });
       expect(parsed.success).toBe(true);
     }
+  });
+
+  it("parses sortOrder asc and desc", () => {
+    for (const sortOrder of ["asc", "desc"] as const) {
+      const parsed = skuSkugrSkusShareParamsSchema.safeParse({
+        skugrId: SKUGR_ID,
+        dateFrom: "2026-10-26",
+        dateTo: "2026-10-26",
+        sortBy: "sales",
+        sortOrder,
+      });
+      expect(parsed.success).toBe(true);
+      if (parsed.success) expect(parsed.data.sortOrder).toBe(sortOrder);
+    }
+  });
+
+  it("rejects invalid sortOrder", () => {
+    const parsed = skuSkugrSkusShareParamsSchema.safeParse({
+      skugrId: SKUGR_ID,
+      dateFrom: "2026-10-26",
+      dateTo: "2026-11-03",
+      sortOrder: "up",
+    });
+    expect(parsed.success).toBe(false);
   });
 
   it("accepts a leap day", () => {

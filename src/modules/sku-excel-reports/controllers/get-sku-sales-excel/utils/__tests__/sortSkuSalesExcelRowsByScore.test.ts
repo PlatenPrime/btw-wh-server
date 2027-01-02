@@ -23,4 +23,13 @@ describe("sortSkuSalesExcelRowsByScore", () => {
     expect(calls).toEqual(["aaa", "zzz", "mmm"]);
     expect(sorted.map((item) => item.productId)).toEqual(["aaa", "zzz", "mmm"]);
   });
+
+  it("sorts asc when sortOrder is asc", () => {
+    const sorted = sortSkuSalesExcelRowsByScore(
+      [row("aaa"), row("zzz"), row("mmm")],
+      (item) => (item.productId === "mmm" ? 1 : 10),
+      "asc",
+    );
+    expect(sorted.map((item) => item.productId)).toEqual(["mmm", "aaa", "zzz"]);
+  });
 });

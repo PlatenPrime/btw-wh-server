@@ -62,6 +62,34 @@ describe("excelJobKindDefinitions", () => {
     expect(parsed.data).toMatchObject({ sortBy: "revenue" });
   });
 
+  it("parses sku-skugr-sales sort params", () => {
+    const def = getExcelJobKindDefinition("sku-skugr-sales");
+    const parsed = def!.schema.safeParse({
+      skugrId: "64b0c0c0c0c0c0c0c0c0c0c0",
+      dateFrom: "2026-10-26",
+      dateTo: "2026-11-03",
+      sortBy: "title",
+      sortOrder: "asc",
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data).toMatchObject({ sortBy: "title", sortOrder: "asc" });
+  });
+
+  it("parses sku-skugr-stock sort params", () => {
+    const def = getExcelJobKindDefinition("sku-skugr-stock");
+    const parsed = def!.schema.safeParse({
+      skugrId: "64b0c0c0c0c0c0c0c0c0c0c0",
+      dateFrom: "2026-10-26",
+      dateTo: "2026-11-03",
+      sortBy: "stock",
+      sortOrder: "desc",
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data).toMatchObject({ sortBy: "stock", sortOrder: "desc" });
+  });
+
   it("parses skugrs-export empty params", () => {
     const def = getExcelJobKindDefinition("skugrs-export");
     const parsed = def!.schema.safeParse({});

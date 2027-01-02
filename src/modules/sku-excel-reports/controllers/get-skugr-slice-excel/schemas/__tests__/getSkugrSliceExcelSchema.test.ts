@@ -33,4 +33,27 @@ describe("getSkugrSliceExcelSchema", () => {
     if (!result.success) return;
     expect(result.data.metrics).toEqual(["stock"]);
   });
+
+  it("accepts sortBy stock and sortOrder desc", () => {
+    const result = getSkugrSliceExcelSchema.safeParse({
+      skugrId: VALID_SKUGR_ID,
+      dateFrom: "2026-06-01",
+      dateTo: "2026-06-02",
+      sortBy: "stock",
+      sortOrder: "desc",
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data).toMatchObject({ sortBy: "stock", sortOrder: "desc" });
+  });
+
+  it("rejects sales sortBy on stock excel", () => {
+    const result = getSkugrSliceExcelSchema.safeParse({
+      skugrId: VALID_SKUGR_ID,
+      dateFrom: "2026-06-01",
+      dateTo: "2026-06-02",
+      sortBy: "sales",
+    });
+    expect(result.success).toBe(false);
+  });
 });

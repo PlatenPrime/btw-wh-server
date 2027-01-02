@@ -2,6 +2,10 @@ import { toSliceDate } from "../../../../../utils/sliceDate.js";
 import { aggregateDailySkuSliceMetricsForSkus } from "../../../../sku-reporting/utils/aggregateDailySkuSliceMetricsForSkus.js";
 import { loadSkugrWithOrderedSkus } from "../../../../sku-reporting/utils/skugrReporting.js";
 import type { GetSkugrDailySummaryInput } from "../schemas/getSkugrDailySummarySchema.js";
+import {
+  buildSkugrDailySummaryTotals,
+  type SkugrDailySummaryTotals,
+} from "./buildSkugrDailySummaryTotals.js";
 
 export type SkugrDailySummaryItem = {
   date: string;
@@ -11,7 +15,7 @@ export type SkugrDailySummaryItem = {
 };
 
 export type GetSkugrDailySummaryResult =
-  { ok: true; data: SkugrDailySummaryItem[] } | { ok: false };
+  { ok: true; data: SkugrDailySummaryItem[]; totals: SkugrDailySummaryTotals } | { ok: false };
 
 export async function getSkugrDailySummaryUtil(
   input: GetSkugrDailySummaryInput,
@@ -31,5 +35,9 @@ export async function getSkugrDailySummaryUtil(
   );
   if (!metrics.ok) return { ok: false };
 
-  return { ok: true, data: metrics.data };
+  return {
+    ok: true,
+    data: metrics.data,
+    totals: buildSkugrDailySummaryTotals(metrics.data),
+  };
 }

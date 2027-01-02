@@ -50,6 +50,11 @@ describe("getSkugrDailySummaryUtil", () => {
     if (!result.ok) return;
     expect(result.data[1]!.sales).toBe(0);
     expect(result.data[1]!.revenue).toBe(0);
+    expect(result.totals).toEqual({
+      sales: 0,
+      revenue: 0,
+      stockChange: -2,
+    });
   });
 
   it("aggregates stock, sales and revenue across skus by calendar day", async () => {
@@ -107,6 +112,43 @@ describe("getSkugrDailySummaryUtil", () => {
       stock: 11,
       sales: 4,
       revenue: 12,
+    });
+    expect(result.totals).toEqual({
+      sales: 4,
+      revenue: 12,
+      stockChange: -4,
+    });
+  });
+
+  it("sets stockChange to 0 when the range is a single day", async () => {
+    const sku = await Sku.create({
+      konkName: "agg-k-one",
+      prodName: "p1",
+      productId: "agg-k-one-a",
+      title: "A",
+      url: "https://e.com/a",
+    });
+    const skugr = await Skugr.create({
+      konkName: "agg-k-one",
+      prodName: "p1",
+      title: "G one",
+      url: "https://e.com/g",
+      isSliced: true,
+      skus: [sku._id],
+    });
+    const d1 = new Date("2026-06-01T00:00:00.000Z");
+    await seedSkuSliceMonthDay("agg-k-one", d1, { "agg-k-one-a": { stock: 7, price: 3 } });
+    const result = await getSkugrDailySummaryUtil({
+      skugrId: skugr._id.toString(),
+      dateFrom: d1,
+      dateTo: d1,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.totals).toEqual({
+      sales: 0,
+      revenue: 0,
+      stockChange: 0,
     });
   });
 

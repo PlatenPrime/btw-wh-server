@@ -18,6 +18,7 @@ import {
   type SkuSalesExcelSkuRow,
 } from "../../get-sku-sales-excel/utils/buildSkuSalesExcel.js";
 import type { GetSkugrSalesExcelInput } from "../schemas/getSkugrSalesExcelSchema.js";
+import { orderSkugrSalesExcelRows } from "./orderSkugrSalesExcelRows.js";
 
 export type GetSkugrSalesExcelResult =
   { ok: true; buffer: Buffer; fileName: string } | { ok: false };
@@ -62,28 +63,33 @@ export async function getSkugrSalesExcelUtil(
     skugrTitle: skugr.title,
   }));
 
+  const lookup = (kn: string, pid: string, d: Date) => getSliceItem(maps, kn, pid, d);
+  const recountDays = (konkDoc?.recountDays ?? []).map(String);
+  const rowsOrdered = orderSkugrSalesExcelRows(
+    rows,
+    input,
+    dateFrom,
+    dateTo,
+    lookup,
+    new Set(recountDays),
+  );
+
   const previews = await loadSkuPreviewsIfRequested(
     includeImages,
-    rows.map((r) => ({ skuId: r.skuId!, imageUrl: r.imageUrl ?? "" })),
+    rowsOrdered.map((r) => ({ skuId: r.skuId!, imageUrl: r.imageUrl ?? "" })),
     progress.onProgress,
   );
 
-  const { buffer } = await buildSkuSalesExcelForSkus(
-    rows,
-    dateFrom,
-    dateTo,
-    (kn, pid, d) => getSliceItem(maps, kn, pid, d),
-    {
-      summaryMode: "bottomOnly",
-      summarySalesLabel: "Загальні продажі, шт",
-      summaryRevenueLabel: "Загальна виручка, грн",
-      recountDays: (konkDoc?.recountDays ?? []).map(String),
-      metrics: input.metrics,
-      includeImages,
-      previews,
-      onProgress: progress.onProgress,
-    },
-  );
+  const { buffer } = await buildSkuSalesExcelForSkus(rowsOrdered, dateFrom, dateTo, lookup, {
+    summaryMode: "bottomOnly",
+    summarySalesLabel: "Загальні продажі, шт",
+    summaryRevenueLabel: "Загальна виручка, грн",
+    recountDays,
+    metrics: input.metrics,
+    includeImages,
+    previews,
+    onProgress: progress.onProgress,
+  });
 
   const idPart = safeFilePart(skugr._id.toString());
   const fileName = `sku_sales_skugr_${idPart}_${formatDateHeader(dateFrom)}_${formatDateHeader(dateTo)}.xlsx`;

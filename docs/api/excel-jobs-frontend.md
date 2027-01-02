@@ -56,4 +56,4 @@ Kind `skugrs-export`: `POST /api/excel-jobs` с `params: {}`. Файл — вс�
 
 ## Не трогать
 
-JSON графиков и sales-reports (`/api/sku-chart-reports`, `/api/sku-sales-reports`) без изменений контракта ответа; body selection pie расширен режимом `selectAll`. Analog comparison API удалён (2026-11-07).
+JSON графиков (`/api/sku-chart-reports`) без изменений контракта ответа; body selection pie расширен режимом `selectAll`. Analog comparison API удалён (2026-11-07). У `GET /api/sku-sales-reports/skugr/:skugrId/daily-summary` массив дней остаётся в `data`, итоги периода приходят в соседнем поле `totals`. Для Excel товарной группы в params kinds `sku-skugr-sales`, `sku-skugr-stock` и `sku-skugr-skus-share` можно передать `sortBy` и `sortOrder`.

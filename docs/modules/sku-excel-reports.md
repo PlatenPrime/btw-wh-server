@@ -12,4 +12,6 @@ Stock Excel (one / skugr / konk / selection) — блок Залишок / Ці�
 
 **Фото:** у konk / skugr / selection Excel и у `sku-skugr-skus-share` params могут включать `includeImages` (default `false`). При `true` builders добавляют колонку «Фото» и встраивают JPEG-превью (max edge 100px). Stock/sales meta-колонки включают «Артикул» (`Sku.artikul`).
 
+**Сортировка товарной группы:** `sku-skugr-sales` принимает `sortBy` `sales` \| `revenue` \| `title`; `sku-skugr-stock` — `stock` \| `title`. `sortOrder` — `asc` \| `desc`. Без `sortBy` порядок блоков совпадает с `skugr.skus`. Для stock ключ `stock` — остаток последнего дня периода.
+
 Роли: ADMIN.

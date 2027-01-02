@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 import { z } from "zod";
 import { includeImagesSchema } from "../../../sku-reporting/schemas/includeImagesSchema.js";
+import {
+  skuExcelSortBySchema,
+  skuExcelSortOrderSchema,
+} from "../../../sku-reporting/schemas/skuExcelSortOrderSchema.js";
 
 function isUtcCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -26,7 +30,8 @@ export const skuSkugrSkusShareParamsSchema = z
     }),
     dateFrom: ymdSchema,
     dateTo: ymdSchema,
-    sortBy: z.enum(["sales", "revenue"]).optional(),
+    sortBy: skuExcelSortBySchema(["sales", "revenue", "title"] as const),
+    sortOrder: skuExcelSortOrderSchema,
     includeImages: includeImagesSchema,
   })
   .strict()

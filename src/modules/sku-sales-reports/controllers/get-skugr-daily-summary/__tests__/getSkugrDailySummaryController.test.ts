@@ -70,5 +70,10 @@ describe("getSkugrDailySummaryController", () => {
       sales: 0,
       revenue: 0,
     });
+    expect(responseJson.totals).toEqual({
+      sales: 0,
+      revenue: 0,
+      stockChange: 0,
+    });
   });
 });

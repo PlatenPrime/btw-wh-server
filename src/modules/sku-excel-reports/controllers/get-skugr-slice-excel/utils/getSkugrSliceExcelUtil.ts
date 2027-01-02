@@ -15,6 +15,7 @@ import {
 } from "../../../../sku-reporting/utils/skugrReporting.js";
 import { loadExcelSliceMapsForSkus } from "../../../utils/loadExcelSliceMapsForSkus.js";
 import type { GetSkugrSliceExcelInput } from "../schemas/getSkugrSliceExcelSchema.js";
+import { orderSkugrSliceExcelRows } from "./orderSkugrSliceExcelRows.js";
 
 export type GetSkugrSliceExcelResult =
   { ok: true; buffer: Buffer; fileName: string } | { ok: false };
@@ -51,9 +52,12 @@ export async function getSkugrSliceExcelUtil(
     dateTo,
   );
 
+  const lookup = (kn: string, pid: string, d: Date) => getSliceItem(maps, kn, pid, d);
+  const rowsOrdered = orderSkugrSliceExcelRows(rows, input, dateFrom, dateTo, lookup);
+
   const previews = await loadSkuPreviewsIfRequested(
     includeImages,
-    rows.map((r) => ({ skuId: r.skuId!, imageUrl: r.imageUrl ?? "" })),
+    rowsOrdered.map((r) => ({ skuId: r.skuId!, imageUrl: r.imageUrl ?? "" })),
     progress.onProgress,
   );
 
@@ -67,10 +71,10 @@ export async function getSkugrSliceExcelUtil(
   };
 
   const { buffer } = await buildSkuSliceExcelForSkus(
-    rows,
+    rowsOrdered,
     dateFrom,
     dateTo,
-    (kn, pid, d) => getSliceItem(maps, kn, pid, d),
+    lookup,
     titles,
     {
       includeTotalsRow: true,

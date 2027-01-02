@@ -38,7 +38,9 @@
 
 **Query:** `dateFrom`, `dateTo`.
 
-**Ответ 200:** `{ message: string, data: Array<{ date, stock, sales, revenue }> }`.
+**Ответ 200:** `{ message: string, data: Array<{ date, stock, sales, revenue }>, totals: { sales, revenue, stockChange } }`.
+
+`data` — дневные суммы. `totals.sales` и `totals.revenue` — суммы по дням периода. `totals.stockChange` = остаток последнего дня минус остаток первого дня.
 
 ---
 

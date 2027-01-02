@@ -36,7 +36,8 @@ Excel-job — это отложенная выгрузка одного файл
 - У SKU stock kinds (`sku-one-stock`, `sku-skugr-stock`, `sku-konk-stock`, `sku-selection-stock`) — тот же param `metrics` со значениями `stock` / `price`.
 - Selection kinds: либо `skuIds` (≥1, без upper bound), либо `selectAll: true` с фильтрами каталога `search`/`konkName`/`prodName` (XOR). Sales selection добавляет блок часток в XLSX.
 - Multi-SKU kinds (`sku-konk-*`, `sku-skugr-*`, `sku-selection-*`, `sku-skugr-skus-share`) принимают опциональный `includeImages` (default `false`): при `true` слева колонка «Фото» с JPEG-превью до 100×100. Сбой/таймаут картинки — пустая ячейка, job не failed.
-- `sku-skugr-skus-share` не имеет старого URL. Данные — агрегат JSON `skus-sales` за период: строка «Усього», доли штук и выручки; превью только при `includeImages: true`. `sortBy` меняет только порядок SKU-строк.
+- `sku-skugr-skus-share` не имеет старого URL. Данные — агрегат JSON `skus-sales` за период: строка «Усього», доли штук и выручки; превью только при `includeImages: true`. `sortBy` / `sortOrder` меняют только порядок SKU-строк; строка «Усього» остаётся итогом.
+- У `sku-skugr-sales` и `sku-skugr-stock` те же опциональные `sortBy` / `sortOrder` меняют порядок SKU-блоков. Без `sortBy` сохраняется порядок `skugr.skus`. Если `sortBy` задан без `sortOrder`, используется `desc`. Для stock `sortBy=stock` берёт остаток последнего дня периода после того же coalesce, что колонка «Залишок».
 - `skugrs-export` не имеет старого URL. Выгружает все товарные группы без фильтров: название, полное имя конкурента, полное имя производителя, `url` группы, число SKU в группе. `pageUrl` в файл не входит. Пустой каталог даёт книгу только с шапкой.
 
 ## Ограничения

@@ -128,7 +128,7 @@ export const runSkuSkugrSkusShare: ExcelJobKindRunner = async (params, options) 
     return failExcelJobRun("Skugr not found");
   }
 
-  const rows = sortSkugrSkuSalesRows(loaded.data, parsed.data.sortBy);
+  const rows = sortSkugrSkuSalesRows(loaded.data, parsed.data.sortBy, parsed.data.sortOrder);
   const includeImages = parsed.data.includeImages === true;
   let previews = new Map();
   if (includeImages) {

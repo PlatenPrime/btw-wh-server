@@ -34,5 +34,6 @@ export const getSkugrDailySummaryController = async (
   res.status(200).json({
     message: "Skugr daily summary retrieved successfully",
     data: result.data,
+    totals: result.totals,
   });
 };
